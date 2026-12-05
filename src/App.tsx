@@ -20,6 +20,7 @@ import {
   getClassLifecycleStatus,
   getIstDateKey,
 } from './lib/istTime';
+import { getActiveDailyBreak } from './lib/dailyBreaks';
 import { getStudyBuddyStatus } from './lib/studyBuddyData';
 import { LiveLockedPlayer } from './components/LiveLockedPlayer';
 import { ScheduleClassModal } from './components/ScheduleClassModal';
@@ -122,35 +123,7 @@ export default function App() {
     loadAllData();
   }, [loadAllData]);
 
-  // Keep live countdown visible in browser tab title when a 3-hour Study Buddy drill or review gap is active
-  useEffect(() => {
-    const activeDrill = studyBuddyDrills.find((d) => {
-      const st = getStudyBuddyStatus(d, nowUtcMs);
-      return st === 'LIVE' || st === 'REVIEW_GAP';
-    });
-    if (!activeDrill) {
-      document.title = 'Inspiro LiveSync — IST Clock-Locked Live Classroom';
-      return;
-    }
-    const st = getStudyBuddyStatus(activeDrill, nowUtcMs);
-    if (st === 'LIVE') {
-      const rem = formatHMS(Math.max(0, Math.ceil((activeDrill.drillEndUtcMs - nowUtcMs) / 1000)));
-      document.title = `[LIVE ${rem}] ${activeDrill.dayLabel} Study Buddy · Inspiro LiveSync`;
-    } else {
-      const rem = formatHMS(Math.max(0, Math.ceil((activeDrill.reviewEndUtcMs - nowUtcMs) / 1000)));
-      document.title = `[REVIEW ${rem}] ${activeDrill.dayLabel} Study Buddy · Inspiro LiveSync`;
-    }
-  }, [studyBuddyDrills, nowUtcMs]);
-
-  // Periodically refresh attendance while on Attendance tab
-  useEffect(() => {
-    if (activeTab !== 'ATTENDANCE') return;
-    fetchAttendance()
-      .then((res) => setAttendance(res.attendance))
-      .catch(() => {
-        // silent refresh
-      });
-  }, [activeTab]);
+  const activeBreak = useMemo(() => getActiveDailyBreak(nowUtcMs), [nowUtcMs]);
 
   const selectedClass = useMemo(
     () => classes.find((c) => c.id === selectedClassId) ?? null,
@@ -168,6 +141,41 @@ export default function App() {
   );
 
   const todayIstDateKey = useMemo(() => getIstDateKey(nowUtcMs), [nowUtcMs]);
+
+  // Keep live countdown visible in browser tab title when a 3-hour Study Buddy drill or daily break is active
+  useEffect(() => {
+    const activeDrill = studyBuddyDrills.find((d) => {
+      const st = getStudyBuddyStatus(d, nowUtcMs);
+      return st === 'LIVE' || st === 'REVIEW_GAP';
+    });
+    if (activeDrill) {
+      const st = getStudyBuddyStatus(activeDrill, nowUtcMs);
+      if (st === 'LIVE') {
+        const rem = formatHMS(Math.max(0, Math.ceil((activeDrill.drillEndUtcMs - nowUtcMs) / 1000)));
+        document.title = `[LIVE ${rem}] ${activeDrill.dayLabel} Study Buddy · Inspiro LiveSync`;
+      } else {
+        const rem = formatHMS(Math.max(0, Math.ceil((activeDrill.reviewEndUtcMs - nowUtcMs) / 1000)));
+        document.title = `[REVIEW ${rem}] ${activeDrill.dayLabel} Study Buddy · Inspiro LiveSync`;
+      }
+      return;
+    }
+    if (activeBreak && liveClasses.length > 0) {
+      const rem = formatHMS(Math.max(0, Math.ceil((activeBreak.endUtcMs - nowUtcMs) / 1000)));
+      document.title = `[BREAK ${rem}] Resumes ${formatIstClockHMS(activeBreak.endUtcMs)} · Inspiro LiveSync`;
+      return;
+    }
+    document.title = 'Inspiro LiveSync — IST Clock-Locked Live Classroom';
+  }, [studyBuddyDrills, activeBreak, liveClasses.length, nowUtcMs]);
+
+  // Periodically refresh attendance while on Attendance tab
+  useEffect(() => {
+    if (activeTab !== 'ATTENDANCE') return;
+    fetchAttendance()
+      .then((res) => setAttendance(res.attendance))
+      .catch(() => {
+        // silent refresh
+      });
+  }, [activeTab]);
 
   const handleClassLocked = (created: LockedClassSession) => {
     setClasses((prev) =>
@@ -302,6 +310,14 @@ export default function App() {
             <span className="text-slate-600 dark:text-slate-400 font-mono">
               {liveClasses.length} Live / {upcomingClasses.length} Upcoming / Up to 12h Slots
             </span>
+            {activeBreak && (
+              <>
+                <span className="text-slate-400" aria-hidden="true">·</span>
+                <span className="font-mono font-semibold text-amber-600 dark:text-amber-400">
+                  {activeBreak.shortLabel} · Resumes {formatHMS(Math.max(0, Math.ceil((activeBreak.endUtcMs - nowUtcMs) / 1000)))}
+                </span>
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-3">

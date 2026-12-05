@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookmarkPlus,
+  Coffee,
   Loader2,
   Lock,
   Maximize2,
@@ -16,7 +17,12 @@ import {
 import type { ClassBookmark, LockedClassSession } from '../types';
 import { createBookmark, pingLiveAttendance, syncClassExactDuration } from '../lib/api';
 import {
+  getActiveDailyBreak,
+  getEffectiveVideoElapsedSeconds,
+} from '../lib/dailyBreaks';
+import {
   formatHMS,
+  formatIstClockHMS,
   formatIstDateTimeHMS,
   getClassLifecycleStatus,
 } from '../lib/istTime';
@@ -90,6 +96,8 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
   onClassesSynced,
 }) => {
   const status = getClassLifecycleStatus(session, nowUtcMs);
+  const activeBreak = status === 'LIVE' ? getActiveDailyBreak(nowUtcMs) : null;
+  const isStreamPlayingWindow = status === 'LIVE' && !activeBreak;
 
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const playerHostRef = useRef<HTMLDivElement | null>(null);
@@ -140,11 +148,14 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
   const totalDurationSec = session.durationSeconds ?? session.durationMinutes * 60;
   const elapsedSec =
     status === 'LIVE'
-      ? Math.min(totalDurationSec, Math.max(0, Math.floor((nowUtcMs - session.startUtcMs) / 1000)))
+      ? getEffectiveVideoElapsedSeconds(session.startUtcMs, totalDurationSec, nowUtcMs)
       : 0;
 
   const secondsUntilStart =
     status === 'UPCOMING' ? Math.max(0, Math.ceil((session.startUtcMs - nowUtcMs) / 1000)) : 0;
+
+  const secondsUntilBreakEnd =
+    activeBreak ? Math.max(0, Math.ceil((activeBreak.endUtcMs - nowUtcMs) / 1000)) : 0;
 
   const sessionBookmarks = useMemo(
     () => bookmarks.filter((b) => b.classId === session.id),
@@ -264,9 +275,9 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
     return () => clearJoinWatchdog();
   }, []);
 
-  // Mount YouTube IFrame Player only when LIVE
+  // Mount YouTube IFrame Player only when LIVE and NOT inside a daily IST break window
   useEffect(() => {
-    if (status !== 'LIVE') {
+    if (!isStreamPlayingWindow) {
       clearJoinWatchdog();
       if (playerRef.current) {
         try {
@@ -307,9 +318,11 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
         mountNode.style.height = '100%';
         hostEl.appendChild(mountNode);
 
-        const initialTotalOffset = Math.max(
-          0,
-          Math.floor((nowUtcRef.current - session.startUtcMs) / 1000)
+        const initialDurSec = session.durationSeconds ?? session.durationMinutes * 60;
+        const initialTotalOffset = getEffectiveVideoElapsedSeconds(
+          session.startUtcMs,
+          initialDurSec,
+          nowUtcRef.current
         );
         const initialTarget = resolveLivePartTarget(session, initialTotalOffset);
         activeYoutubeIdRef.current = initialTarget.youtubeId;
@@ -365,9 +378,12 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
                 p.setPlaybackRate(1);
                 p.setVolume(volumeRef.current);
 
-                const liveTotalSec = Math.max(
-                  0,
-                  Math.floor((nowUtcRef.current - sessionRef.current.startUtcMs) / 1000)
+                const liveDurSec =
+                  sessionRef.current.durationSeconds ?? sessionRef.current.durationMinutes * 60;
+                const liveTotalSec = getEffectiveVideoElapsedSeconds(
+                  sessionRef.current.startUtcMs,
+                  liveDurSec,
+                  nowUtcRef.current
                 );
                 const readyTarget = resolveLivePartTarget(sessionRef.current, liveTotalSec);
                 activeYoutubeIdRef.current = readyTarget.youtubeId;
@@ -462,9 +478,12 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
                 // Correct any stale drift once cleanly upon entering PLAYING
                 try {
                   if (Date.now() - lastSeekAtMsRef.current >= 4000) {
-                    const liveTotalSec = Math.max(
-                      0,
-                      Math.floor((nowUtcRef.current - sessionRef.current.startUtcMs) / 1000)
+                    const liveDurSec =
+                      sessionRef.current.durationSeconds ?? sessionRef.current.durationMinutes * 60;
+                    const liveTotalSec = getEffectiveVideoElapsedSeconds(
+                      sessionRef.current.startUtcMs,
+                      liveDurSec,
+                      nowUtcRef.current
                     );
                     const target = resolveLivePartTarget(sessionRef.current, liveTotalSec);
                     const cur = ev.target.getCurrentTime() || 0;
@@ -490,9 +509,12 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
                 if (curParts && activePartIndexRef.current + 1 < curParts.length) {
                   const nextPartIndex = activePartIndexRef.current + 1;
                   const nextPart = curParts[nextPartIndex];
-                  const liveTotalSec = Math.max(
-                    0,
-                    Math.floor((nowUtcRef.current - sessionRef.current.startUtcMs) / 1000)
+                  const liveDurSec =
+                    sessionRef.current.durationSeconds ?? sessionRef.current.durationMinutes * 60;
+                  const liveTotalSec = getEffectiveVideoElapsedSeconds(
+                    sessionRef.current.startUtcMs,
+                    liveDurSec,
+                    nowUtcRef.current
                   );
                   const nextOffset = Math.max(0, liveTotalSec - nextPart.startOffsetSeconds);
                   activeYoutubeIdRef.current = nextPart.youtubeId;
@@ -571,11 +593,11 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
       }
       setPlayerReady(false);
     };
-  }, [status, session.id, session.youtubeId, session.startUtcMs, playerRetryKey]);
+  }, [isStreamPlayingWindow, session.id, session.youtubeId, session.startUtcMs, playerRetryKey]);
 
   // Continuous 1000ms clock-lock drift correction while actively PLAYING (never interrupts buffering!)
   useEffect(() => {
-    if (status !== 'LIVE' || !playerReady) return;
+    if (!isStreamPlayingWindow || !playerReady) return;
 
     const timer = window.setInterval(() => {
       const p = playerRef.current;
@@ -583,6 +605,9 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
       if (!p || !YT) return;
 
       try {
+        if (getActiveDailyBreak(nowUtcRef.current)) {
+          return;
+        }
         const playerState = p.getPlayerState();
         if (playerState !== YT.PlayerState.PLAYING) {
           return;
@@ -592,9 +617,12 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
           p.setPlaybackRate(1);
         }
 
-        const totalExpectedSec = Math.max(
-          0,
-          Math.floor((nowUtcRef.current - sessionRef.current.startUtcMs) / 1000)
+        const expectedDurSec =
+          sessionRef.current.durationSeconds ?? sessionRef.current.durationMinutes * 60;
+        const totalExpectedSec = getEffectiveVideoElapsedSeconds(
+          sessionRef.current.startUtcMs,
+          expectedDurSec,
+          nowUtcRef.current
         );
         const target = resolveLivePartTarget(sessionRef.current, totalExpectedSec);
 
@@ -647,21 +675,24 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [status, playerReady, session.startUtcMs]);
+  }, [isStreamPlayingWindow, playerReady, session.startUtcMs]);
 
   // Real attendance heartbeat every 15s while live video is playing
   useEffect(() => {
-    if (status !== 'LIVE' || !isPlaying) return;
+    if (!isStreamPlayingWindow || !isPlaying) return;
     const pingTimer = window.setInterval(() => {
       pingLiveAttendance(session.id, 15).catch(() => {
         // non-blocking telemetry
       });
     }, 15_000);
     return () => window.clearInterval(pingTimer);
-  }, [status, isPlaying, session.id]);
+  }, [isStreamPlayingWindow, isPlaying, session.id]);
 
   const handleJoinLive = () => {
     revealControlsTemporarily();
+    if (getActiveDailyBreak(nowUtcRef.current)) {
+      return;
+    }
     const p = playerRef.current;
     const YT = ytNamespaceRef.current;
     if (!p || !playerReady) {
@@ -673,9 +704,12 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
       return;
     }
 
-    const liveTotalSec = Math.max(
-      0,
-      Math.floor((nowUtcRef.current - sessionRef.current.startUtcMs) / 1000)
+    const liveDurSec =
+      sessionRef.current.durationSeconds ?? sessionRef.current.durationMinutes * 60;
+    const liveTotalSec = getEffectiveVideoElapsedSeconds(
+      sessionRef.current.startUtcMs,
+      liveDurSec,
+      nowUtcRef.current
     );
     const target = resolveLivePartTarget(sessionRef.current, liveTotalSec);
 
@@ -771,14 +805,20 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
 
   const handleLiveEdgeButton = () => {
     revealControlsTemporarily();
+    if (getActiveDailyBreak(nowUtcRef.current)) {
+      return;
+    }
     const p = playerRef.current;
     if (!p || !playerReady || status !== 'LIVE') {
       handleJoinLive();
       return;
     }
-    const liveTotalSec = Math.max(
-      0,
-      Math.floor((nowUtcRef.current - sessionRef.current.startUtcMs) / 1000)
+    const liveDurSec =
+      sessionRef.current.durationSeconds ?? sessionRef.current.durationMinutes * 60;
+    const liveTotalSec = getEffectiveVideoElapsedSeconds(
+      sessionRef.current.startUtcMs,
+      liveDurSec,
+      nowUtcRef.current
     );
     const target = resolveLivePartTarget(sessionRef.current, liveTotalSec);
     try {
@@ -1007,7 +1047,37 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
               </>
             )}
 
-            {status === 'LIVE' && (
+            {status === 'LIVE' && activeBreak && (
+              <>
+                <img
+                  src={BACKDROP_IMAGE}
+                  alt="Scheduled IST break window"
+                  referrerPolicy="no-referrer"
+                  className="absolute inset-0 w-full h-full object-cover opacity-40"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/80 to-black/50" />
+                <div className="relative z-10 h-full flex flex-col items-center justify-center p-6 text-center">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-xs font-semibold text-amber-300 mb-3">
+                    <Coffee className="w-3.5 h-3.5" />
+                    <span>{activeBreak.label}</span>
+                  </div>
+                  <p className="font-mono text-4xl sm:text-5xl font-bold text-white tracking-tight tabular-nums">
+                    {formatHMS(secondsUntilBreakEnd)}
+                  </p>
+                  <p className="mt-3 text-sm text-slate-200 max-w-md">
+                    {session.title} is paused for break and will automatically resume live at{' '}
+                    <span className="font-mono font-semibold text-white">
+                      {formatIstClockHMS(activeBreak.endUtcMs)} IST
+                    </span>
+                  </p>
+                  <p className="mt-1.5 text-xs text-slate-400">
+                    Lecture position is frozen cleanly so zero class content is skipped
+                  </p>
+                </div>
+              </>
+            )}
+
+            {isStreamPlayingWindow && (
               <>
                 <div ref={playerHostRef} className="absolute inset-0 w-full h-full" />
 
@@ -1259,12 +1329,17 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
         {/* Clean Unboxed Metadata Below Stage (Duration & End Time hidden for suspense) */}
         <div className="px-1 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2.5">
-            {status === 'LIVE' && (
+            {status === 'LIVE' && activeBreak ? (
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-500 dark:text-amber-400">
+                <Coffee className="w-3.5 h-3.5" aria-hidden="true" />
+                PAUSED · {activeBreak.shortLabel.toUpperCase()}
+              </span>
+            ) : status === 'LIVE' ? (
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#FF0000]">
                 <span className="w-2 h-2 rounded-full bg-[#FF0000]" aria-hidden="true" />
                 LIVE
               </span>
-            )}
+            ) : null}
             <h2 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
               {session.title}
             </h2>

@@ -1,3 +1,8 @@
+import {
+  advanceOutOfDailyBreak,
+  computeEndUtcAcrossDailyBreaks,
+} from './dailyBreaks.ts';
+
 export type MaraSubject = 'Physics' | 'Chemistry' | 'Mathematics' | 'Biology' | 'General';
 
 export interface SeededClassRecord {
@@ -709,12 +714,13 @@ export function buildMaraLockedClasses(): SeededClassRecord[] {
   const classes: SeededClassRecord[] = [];
 
   for (const day of MARA_PLAN) {
-    let cursorUtcMs = ist10AmUtcMs(day.istDateYmd);
+    let cursorUtcMs = advanceOutOfDailyBreak(ist10AmUtcMs(day.istDateYmd));
 
     for (let i = 0; i < day.slots.length; i++) {
       const slot = day.slots[i];
+      cursorUtcMs = advanceOutOfDailyBreak(cursorUtcMs);
       const clampedSeconds = Math.min(43200, Math.max(60, slot.durationSeconds));
-      const endUtcMs = cursorUtcMs + clampedSeconds * 1000;
+      const endUtcMs = computeEndUtcAcrossDailyBreaks(cursorUtcMs, clampedSeconds);
 
       classes.push({
         id: `mara-${day.dayLabel.toLowerCase()}-${slot.slotLabel.toLowerCase()}-${slot.youtubeId}`,
@@ -738,7 +744,7 @@ export function buildMaraLockedClasses(): SeededClassRecord[] {
         needsExactDurationSync: Boolean(slot.needsExactDurationSync),
       });
 
-      cursorUtcMs = endUtcMs + BREAK_SECONDS * 1000;
+      cursorUtcMs = advanceOutOfDailyBreak(endUtcMs + BREAK_SECONDS * 1000);
     }
   }
 

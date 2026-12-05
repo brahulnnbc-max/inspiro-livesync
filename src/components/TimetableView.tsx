@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Clock, Lock, Play } from 'lucide-react';
+import { Clock, Coffee, Lock, Play } from 'lucide-react';
 import type { ClassLifecycleStatus, LockedClassSession, Subject } from '../types';
+import { getActiveDailyBreak } from '../lib/dailyBreaks';
 import {
   formatHMS,
+  formatIstClockHMS,
   formatIstDateTimeHMS,
   getClassLifecycleStatus,
 } from '../lib/istTime';
@@ -45,6 +47,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [subjectFilter, setSubjectFilter] = useState<SubjectFilter>('ALL');
   const [trackFilter, setTrackFilter] = useState<TrackFilter>('ALL');
+  const activeBreak = useMemo(() => getActiveDailyBreak(nowUtcMs), [nowUtcMs]);
 
   const filtered = useMemo(() => {
     return classes.filter((cls) => {
@@ -65,7 +68,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
             Locked IST Timetable
           </h2>
           <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-            Every class goes live strictly on its Asia/Kolkata (IST) schedule and cannot be skipped, edited, or deleted.
+            Daily locked IST breaks: 5:15–6:00 PM IST (45m) and 7:15–7:30 PM IST Lunch (15m) — live streams pause and resume automatically.
           </p>
         </div>
 
@@ -147,7 +150,12 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
               >
                 <div className="space-y-1.5 min-w-0">
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
-                    {st === 'LIVE' ? (
+                    {st === 'LIVE' && activeBreak ? (
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-amber-600 dark:text-amber-400">
+                        <Coffee className="w-3.5 h-3.5" />
+                        Paused · {activeBreak.shortLabel} (Resumes {formatIstClockHMS(activeBreak.endUtcMs)})
+                      </span>
+                    ) : st === 'LIVE' ? (
                       <span className="inline-flex items-center gap-1.5 font-semibold text-[#FF0000]">
                         <span className="w-2 h-2 rounded-full bg-[#FF0000]" aria-hidden="true" />
                         LIVE

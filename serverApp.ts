@@ -6,6 +6,10 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { buildMaraLockedClasses } from './src/lib/maraScheduleSeed.ts';
 import { buildRevisionLockedClasses } from './src/lib/revisionScheduleSeed.ts';
+import {
+  advanceOutOfDailyBreak,
+  computeEndUtcAcrossDailyBreaks,
+} from './src/lib/dailyBreaks.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -125,19 +129,65 @@ function hydrateMissingSeeds(existing: LockedClassRecord[]): {
   changed: boolean;
 } {
   let changed = false;
+  const freshMara = buildMaraLockedClasses();
+  const maraById = new Map(freshMara.map((m) => [m.id, m]));
+
   const classes = existing.map((c) => {
-    if (!c.category && c.dayLabel && /^N\d+$/.test(c.dayLabel)) {
+    let next = c;
+    if (!next.category && next.dayLabel && /^N\d+$/.test(next.dayLabel)) {
       changed = true;
-      return {
-        ...c,
+      next = {
+        ...next,
         category: 'MARATHON' as const,
-        seriesName: c.seriesName || '42-Day Mara Plan',
+        seriesName: next.seriesName || '42-Day Mara Plan',
       };
     }
-    return c;
+
+    const fresh = maraById.get(next.id);
+    if (fresh) {
+      const effectiveDurSec =
+        next.durationSeconds ?? next.durationMinutes * 60;
+      const expectedEndUtcMs = computeEndUtcAcrossDailyBreaks(
+        fresh.startUtcMs,
+        effectiveDurSec
+      );
+      if (
+        next.startUtcMs !== fresh.startUtcMs ||
+        next.endUtcMs !== expectedEndUtcMs
+      ) {
+        changed = true;
+        next = {
+          ...next,
+          startUtcMs: fresh.startUtcMs,
+          endUtcMs: expectedEndUtcMs,
+        };
+      }
+    } else if (next.category === 'CUSTOM') {
+      const adjStart = advanceOutOfDailyBreak(next.startUtcMs);
+      const durSec = next.durationSeconds ?? next.durationMinutes * 60;
+      const expectedEnd = computeEndUtcAcrossDailyBreaks(adjStart, durSec);
+      if (next.startUtcMs !== adjStart || next.endUtcMs !== expectedEnd) {
+        changed = true;
+        next = {
+          ...next,
+          startUtcMs: adjStart,
+          endUtcMs: expectedEnd,
+        };
+      }
+    }
+
+    return next;
   });
 
   const existingIds = new Set(classes.map((c) => c.id));
+  for (const m of freshMara) {
+    if (!existingIds.has(m.id)) {
+      classes.push(m);
+      existingIds.add(m.id);
+      changed = true;
+    }
+  }
+
   for (const rev of buildRevisionLockedClasses()) {
     if (!existingIds.has(rev.id)) {
       classes.push(rev);
@@ -368,6 +418,8 @@ export function createClassroomApiApp() {
       return;
     }
 
+    const effectiveStartUtcMs = advanceOutOfDailyBreak(startUtcMs);
+
     const newClass: LockedClassRecord = {
       id: crypto.randomUUID(),
       title: rawTitle,
@@ -377,10 +429,10 @@ export function createClassroomApiApp() {
       category: 'CUSTOM',
       youtubeId,
       youtubeUrl: `https://www.youtube.com/watch?v=${youtubeId}`,
-      startUtcMs,
+      startUtcMs: effectiveStartUtcMs,
       durationMinutes,
       durationSeconds,
-      endUtcMs: startUtcMs + durationSeconds * 1000,
+      endUtcMs: computeEndUtcAcrossDailyBreaks(effectiveStartUtcMs, durationSeconds),
       createdAtUtcMs: now,
       locked: true,
       immutable: true,
@@ -421,21 +473,27 @@ export function createClassroomApiApp() {
       return;
     }
 
-    const oldEndUtcMs = cls.endUtcMs;
-    const newEndUtcMs = cls.startUtcMs + rawDurationSeconds * 1000;
-    const deltaMs = newEndUtcMs - oldEndUtcMs;
-
     cls.durationSeconds = rawDurationSeconds;
     cls.durationMinutes = Math.max(1, Math.round(rawDurationSeconds / 60));
-    cls.endUtcMs = newEndUtcMs;
+    cls.endUtcMs = computeEndUtcAcrossDailyBreaks(cls.startUtcMs, rawDurationSeconds);
     cls.needsExactDurationSync = false;
 
-    if (cls.dayLabel && deltaMs !== 0) {
-      for (const other of store.classes) {
-        if (other.dayLabel === cls.dayLabel && other.startUtcMs > cls.startUtcMs) {
-          other.startUtcMs += deltaMs;
-          other.endUtcMs += deltaMs;
-        }
+    if (cls.dayLabel) {
+      const sameDayAfter = store.classes
+        .filter(
+          (other) =>
+            other.dayLabel === cls.dayLabel &&
+            other.category !== 'REVISION' &&
+            other.startUtcMs > cls.startUtcMs
+        )
+        .sort((a, b) => a.startUtcMs - b.startUtcMs);
+
+      let chainCursor = advanceOutOfDailyBreak(cls.endUtcMs + 30 * 60 * 1000);
+      for (const other of sameDayAfter) {
+        other.startUtcMs = chainCursor;
+        const otherDurSec = other.durationSeconds ?? other.durationMinutes * 60;
+        other.endUtcMs = computeEndUtcAcrossDailyBreaks(other.startUtcMs, otherDurSec);
+        chainCursor = advanceOutOfDailyBreak(other.endUtcMs + 30 * 60 * 1000);
       }
     }
 

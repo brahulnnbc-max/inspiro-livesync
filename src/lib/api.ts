@@ -5,6 +5,10 @@ import type {
   StudyBuddyDrillSlot,
   Subject,
 } from '../types';
+import {
+  advanceOutOfDailyBreak,
+  computeEndUtcAcrossDailyBreaks,
+} from './dailyBreaks';
 
 export interface CreateClassPayload {
   title: string;
@@ -48,19 +52,27 @@ function mergeWithCachedClasses(serverClasses: LockedClassSession[]): LockedClas
   for (const [id, durationSeconds] of Object.entries(syncedDurations)) {
     const target = merged.find((c) => c.id === id);
     if (target && target.needsExactDurationSync) {
-      const oldEndUtcMs = target.endUtcMs;
-      const newEndUtcMs = target.startUtcMs + durationSeconds * 1000;
-      const deltaMs = newEndUtcMs - oldEndUtcMs;
+      const newEndUtcMs = computeEndUtcAcrossDailyBreaks(target.startUtcMs, durationSeconds);
       target.durationSeconds = durationSeconds;
       target.durationMinutes = Math.max(1, Math.round(durationSeconds / 60));
       target.endUtcMs = newEndUtcMs;
       target.needsExactDurationSync = false;
-      if (target.dayLabel && deltaMs !== 0) {
-        for (const other of merged) {
-          if (other.dayLabel === target.dayLabel && other.startUtcMs > target.startUtcMs) {
-            other.startUtcMs += deltaMs;
-            other.endUtcMs += deltaMs;
-          }
+      if (target.dayLabel) {
+        const sameDayAfter = merged
+          .filter(
+            (other) =>
+              other.dayLabel === target.dayLabel &&
+              other.category !== 'REVISION' &&
+              other.startUtcMs > target.startUtcMs
+          )
+          .sort((a, b) => a.startUtcMs - b.startUtcMs);
+
+        let chainCursor = advanceOutOfDailyBreak(newEndUtcMs + 30 * 60 * 1000);
+        for (const other of sameDayAfter) {
+          other.startUtcMs = chainCursor;
+          const otherDurSec = other.durationSeconds ?? other.durationMinutes * 60;
+          other.endUtcMs = computeEndUtcAcrossDailyBreaks(other.startUtcMs, otherDurSec);
+          chainCursor = advanceOutOfDailyBreak(other.endUtcMs + 30 * 60 * 1000);
         }
       }
     }

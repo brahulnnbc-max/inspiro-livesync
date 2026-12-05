@@ -19,6 +19,7 @@ export interface YTPlayerInstance {
 
 export interface YTPlayerOptions {
   videoId: string;
+  host?: string;
   width?: string | number;
   height?: string | number;
   playerVars?: Record<string, string | number>;
@@ -97,6 +98,23 @@ export function loadYouTubeIframeApi(): Promise<YTNamespace> {
   }
 
   apiLoadPromise = new Promise<YTNamespace>((resolve, reject) => {
+    let settled = false;
+    const finishSuccess = (yt: YTNamespace) => {
+      if (settled) return;
+      settled = true;
+      window.clearInterval(pollTimer);
+      window.clearTimeout(timeoutTimer);
+      resolve(yt);
+    };
+    const finishError = (msg: string) => {
+      if (settled) return;
+      settled = true;
+      window.clearInterval(pollTimer);
+      window.clearTimeout(timeoutTimer);
+      apiLoadPromise = null;
+      reject(new Error(msg));
+    };
+
     const existingScript = document.querySelector<HTMLScriptElement>(
       'script[src="https://www.youtube.com/iframe_api"]'
     );
@@ -105,19 +123,30 @@ export function loadYouTubeIframeApi(): Promise<YTNamespace> {
     window.onYouTubeIframeAPIReady = () => {
       if (prevReady) prevReady();
       if (window.YT && window.YT.Player) {
-        resolve(window.YT);
-      } else {
-        reject(new Error('YouTube IFrame API failed to initialize.'));
+        finishSuccess(window.YT);
       }
     };
+
+    const pollTimer = window.setInterval(() => {
+      if (window.YT && window.YT.Player) {
+        finishSuccess(window.YT);
+      }
+    }, 150);
+
+    const timeoutTimer = window.setTimeout(() => {
+      if (window.YT && window.YT.Player) {
+        finishSuccess(window.YT);
+      } else {
+        finishError('Timed out waiting for YouTube IFrame API. Click Retry to reload.');
+      }
+    }, 12000);
 
     if (!existingScript) {
       const script = document.createElement('script');
       script.src = 'https://www.youtube.com/iframe_api';
       script.async = true;
       script.onerror = () => {
-        apiLoadPromise = null;
-        reject(new Error('Failed to load YouTube IFrame API script.'));
+        finishError('Failed to load YouTube IFrame API script.');
       };
       document.head.appendChild(script);
     }

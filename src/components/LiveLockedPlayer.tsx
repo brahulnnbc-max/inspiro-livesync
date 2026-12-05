@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookmarkPlus,
+  Loader2,
   Lock,
   Maximize2,
   Minimize2,
   Play,
   RectangleHorizontal,
+  RefreshCw,
   RotateCw,
   ShieldCheck,
   Volume2,
@@ -92,18 +94,26 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const playerHostRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<YTPlayerInstance | null>(null);
+  const ytNamespaceRef = useRef<{ PlayerState: { UNSTARTED: number; ENDED: number; PLAYING: number; PAUSED: number; BUFFERING: number; CUED: number } } | null>(null);
   const activeYoutubeIdRef = useRef<string>(session.youtubeId);
   const activePartIndexRef = useRef<number>(0);
   const hideControlsTimerRef = useRef<number | null>(null);
+  const lastSeekAtMsRef = useRef<number>(0);
+  const pendingJoinRef = useRef<boolean>(false);
+  const joinWatchdogRef = useRef<number | null>(null);
+  const isMutedRef = useRef<boolean>(true);
+  const volumeRef = useRef<number>(85);
   const nowUtcRef = useRef(nowUtcMs);
   nowUtcRef.current = nowUtcMs;
   const sessionRef = useRef(session);
   sessionRef.current = session;
 
   const [playerReady, setPlayerReady] = useState(false);
+  const [isStarting, setIsStarting] = useState(true);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [needsUserJoin, setNeedsUserJoin] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
+  const [needsUserJoin, setNeedsUserJoin] = useState(true);
+  const [directIframeTap, setDirectIframeTap] = useState(false);
+  const [isMuted, setIsMuted] = useState(true);
   const [volume, setVolume] = useState(85);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isRotatedFullscreen, setIsRotatedFullscreen] = useState(false);
@@ -112,6 +122,7 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [sourceEndedEarly, setSourceEndedEarly] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [playerRetryKey, setPlayerRetryKey] = useState(0);
   const [activePartInfo, setActivePartInfo] = useState<{
     index: number;
     count: number;
@@ -234,9 +245,29 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown, { capture: true });
   }, [status, isRotatedFullscreen]);
 
+  // Sync volume/mute refs for async YT callbacks
+  useEffect(() => {
+    isMutedRef.current = isMuted;
+  }, [isMuted]);
+  useEffect(() => {
+    volumeRef.current = volume;
+  }, [volume]);
+
+  const clearJoinWatchdog = () => {
+    if (joinWatchdogRef.current !== null) {
+      window.clearTimeout(joinWatchdogRef.current);
+      joinWatchdogRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => clearJoinWatchdog();
+  }, []);
+
   // Mount YouTube IFrame Player only when LIVE
   useEffect(() => {
     if (status !== 'LIVE') {
+      clearJoinWatchdog();
       if (playerRef.current) {
         try {
           playerRef.current.destroy();
@@ -247,20 +278,33 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
       }
       setPlayerReady(false);
       setIsPlaying(false);
+      setIsStarting(false);
+      setNeedsUserJoin(false);
+      setDirectIframeTap(false);
       setSourceEndedEarly(false);
       return;
     }
 
     let cancelled = false;
     setLoadError(null);
+    setPlayerReady(false);
+    setIsPlaying(false);
+    setIsStarting(true);
+    setNeedsUserJoin(true);
+    setDirectIframeTap(false);
+    setSourceEndedEarly(false);
+    lastSeekAtMsRef.current = Date.now();
 
     loadYouTubeIframeApi()
       .then((YT) => {
         if (cancelled || !playerHostRef.current) return;
+        ytNamespaceRef.current = YT;
 
         const hostEl = playerHostRef.current;
         hostEl.innerHTML = '';
         const mountNode = document.createElement('div');
+        mountNode.style.width = '100%';
+        mountNode.style.height = '100%';
         hostEl.appendChild(mountNode);
 
         const initialTotalOffset = Math.max(
@@ -278,10 +322,12 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
 
         const ytPlayer = new YT.Player(mountNode, {
           videoId: initialTarget.youtubeId,
+          host: 'https://www.youtube.com',
           width: '100%',
           height: '100%',
           playerVars: {
             autoplay: 1,
+            mute: 1,
             controls: 0,
             disablekb: 1,
             fs: 0,
@@ -289,7 +335,8 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
             rel: 0,
             iv_load_policy: 3,
             playsinline: 1,
-            start: initialTarget.partElapsedSec,
+            enablejsapi: 1,
+            start: Math.floor(initialTarget.partElapsedSec),
             origin: window.location.origin,
           },
           events: {
@@ -298,14 +345,26 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
               const p = ev.target;
               playerRef.current = p;
               setPlayerReady(true);
+
+              try {
+                const iframe = p.getIframe();
+                if (iframe) {
+                  iframe.setAttribute(
+                    'allow',
+                    'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share'
+                  );
+                  iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+                  iframe.style.width = '100%';
+                  iframe.style.height = '100%';
+                }
+              } catch {
+                // ignore iframe attribute adjustments
+              }
+
               try {
                 p.setPlaybackRate(1);
-                p.setVolume(volume);
-                if (isMuted) {
-                  p.mute();
-                } else {
-                  p.unMute();
-                }
+                p.setVolume(volumeRef.current);
+
                 const liveTotalSec = Math.max(
                   0,
                   Math.floor((nowUtcRef.current - sessionRef.current.startUtcMs) / 1000)
@@ -319,7 +378,7 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
                   title: readyTarget.partTitle,
                 });
 
-                const ytDur = Math.round(p.getDuration());
+                const ytDur = Math.round(p.getDuration() || 0);
                 if (
                   sessionRef.current.needsExactDurationSync &&
                   (!sessionRef.current.parts || sessionRef.current.parts.length <= 1) &&
@@ -332,17 +391,59 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
                       // ignore
                     });
                 }
+
                 if (
                   readyTarget.partIndex === readyTarget.partCount - 1 &&
                   ytDur > 0 &&
                   readyTarget.partElapsedSec >= ytDur
                 ) {
                   setSourceEndedEarly(true);
-                } else {
-                  p.seekTo(readyTarget.partElapsedSec, true);
-                  p.playVideo();
+                  setIsStarting(false);
+                  setNeedsUserJoin(false);
+                  return;
                 }
+
+                const wantUnmuted = pendingJoinRef.current;
+                pendingJoinRef.current = false;
+
+                if (wantUnmuted) {
+                  p.unMute();
+                  p.setVolume(volumeRef.current);
+                  setIsMuted(false);
+                } else {
+                  p.mute();
+                  setIsMuted(true);
+                }
+
+                const cur = p.getCurrentTime ? p.getCurrentTime() : 0;
+                lastSeekAtMsRef.current = Date.now();
+                if (Math.abs((cur || 0) - readyTarget.partElapsedSec) > 4) {
+                  p.seekTo(readyTarget.partElapsedSec, true);
+                }
+                p.playVideo();
+
+                // If browser still blocks autoplay after 1800ms, show clear Watch Live button
+                clearJoinWatchdog();
+                joinWatchdogRef.current = window.setTimeout(() => {
+                  if (cancelled || !playerRef.current) return;
+                  try {
+                    const st = playerRef.current.getPlayerState();
+                    if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) {
+                      if (wantUnmuted) {
+                        playerRef.current.mute();
+                        setIsMuted(true);
+                        playerRef.current.playVideo();
+                      }
+                      setIsStarting(false);
+                      setNeedsUserJoin(true);
+                    }
+                  } catch {
+                    setIsStarting(false);
+                    setNeedsUserJoin(true);
+                  }
+                }, 1800);
               } catch {
+                setIsStarting(false);
                 setNeedsUserJoin(true);
               }
             },
@@ -350,15 +451,41 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
               if (cancelled) return;
               const state = ev.data;
               if (state === YT.PlayerState.PLAYING) {
+                clearJoinWatchdog();
                 setIsPlaying(true);
+                setIsStarting(false);
                 setNeedsUserJoin(false);
+                setDirectIframeTap(false);
                 setSourceEndedEarly(false);
                 revealControlsTemporarily();
-              } else if (state === YT.PlayerState.PAUSED) {
+
+                // Correct any stale drift once cleanly upon entering PLAYING
+                try {
+                  if (Date.now() - lastSeekAtMsRef.current >= 4000) {
+                    const liveTotalSec = Math.max(
+                      0,
+                      Math.floor((nowUtcRef.current - sessionRef.current.startUtcMs) / 1000)
+                    );
+                    const target = resolveLivePartTarget(sessionRef.current, liveTotalSec);
+                    const cur = ev.target.getCurrentTime() || 0;
+                    if (Math.abs(cur - target.partElapsedSec) > 3.5) {
+                      lastSeekAtMsRef.current = Date.now();
+                      ev.target.seekTo(target.partElapsedSec, true);
+                    }
+                  }
+                } catch {
+                  // ignore
+                }
+              } else if (state === YT.PlayerState.BUFFERING) {
+                setIsStarting(true);
+                setNeedsUserJoin(false);
+              } else if (state === YT.PlayerState.PAUSED || state === YT.PlayerState.CUED) {
                 setIsPlaying(false);
+                setIsStarting(false);
                 setNeedsUserJoin(true);
                 setControlsVisible(true);
               } else if (state === YT.PlayerState.ENDED) {
+                clearJoinWatchdog();
                 const curParts = sessionRef.current.parts;
                 if (curParts && activePartIndexRef.current + 1 < curParts.length) {
                   const nextPartIndex = activePartIndexRef.current + 1;
@@ -376,6 +503,7 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
                     title: nextPart.title,
                   });
                   try {
+                    lastSeekAtMsRef.current = Date.now();
                     ev.target.loadVideoById({
                       videoId: nextPart.youtubeId,
                       startSeconds: nextOffset,
@@ -389,6 +517,7 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
                   }
                 }
                 setIsPlaying(false);
+                setIsStarting(false);
                 setSourceEndedEarly(true);
                 setControlsVisible(true);
               }
@@ -402,9 +531,19 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
                 }
               }
             },
-            onError: () => {
+            onError: (ev) => {
               if (!cancelled) {
-                setLoadError('This YouTube stream does not allow embedded playback.');
+                clearJoinWatchdog();
+                setIsStarting(false);
+                setIsPlaying(false);
+                const code = ev?.data;
+                if (code === 101 || code === 150) {
+                  setLoadError('The video owner disabled embedded playback for this YouTube video.');
+                } else if (code === 100) {
+                  setLoadError('This YouTube video was removed or marked private.');
+                } else {
+                  setLoadError(`YouTube stream error (code ${code ?? 'unknown'}). Try clicking Retry or opening on YouTube.`);
+                }
               }
             },
           },
@@ -414,12 +553,14 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
       })
       .catch((err) => {
         if (!cancelled) {
+          setIsStarting(false);
           setLoadError(err instanceof Error ? err.message : 'Unable to load YouTube player.');
         }
       });
 
     return () => {
       cancelled = true;
+      clearJoinWatchdog();
       if (playerRef.current) {
         try {
           playerRef.current.destroy();
@@ -430,17 +571,23 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
       }
       setPlayerReady(false);
     };
-  }, [status, session.id, session.youtubeId, session.startUtcMs]);
+  }, [status, session.id, session.youtubeId, session.startUtcMs, playerRetryKey]);
 
-  // Continuous 500ms clock-lock drift correction while LIVE
+  // Continuous 1000ms clock-lock drift correction while actively PLAYING (never interrupts buffering!)
   useEffect(() => {
     if (status !== 'LIVE' || !playerReady) return;
 
     const timer = window.setInterval(() => {
       const p = playerRef.current;
-      if (!p) return;
+      const YT = ytNamespaceRef.current;
+      if (!p || !YT) return;
 
       try {
+        const playerState = p.getPlayerState();
+        if (playerState !== YT.PlayerState.PLAYING) {
+          return;
+        }
+
         if (p.getPlaybackRate() !== 1) {
           p.setPlaybackRate(1);
         }
@@ -460,6 +607,7 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
             title: target.partTitle,
           });
           setSourceEndedEarly(false);
+          lastSeekAtMsRef.current = Date.now();
           p.loadVideoById({
             videoId: target.youtubeId,
             startSeconds: target.partElapsedSec,
@@ -481,8 +629,14 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
           return;
         }
 
+        // Wait at least 4.5s after any seek/load before correcting drift so YouTube finishes buffering
+        if (Date.now() - lastSeekAtMsRef.current < 4500) {
+          return;
+        }
+
         const currentTime = p.getCurrentTime();
-        if (Math.abs(currentTime - target.partElapsedSec) > 2.5) {
+        if (Math.abs(currentTime - target.partElapsedSec) > 3) {
+          lastSeekAtMsRef.current = Date.now();
           p.seekTo(target.partElapsedSec, true);
           setSyncNotice('Synced to live edge');
           window.setTimeout(() => setSyncNotice(null), 1600);
@@ -490,7 +644,7 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
       } catch {
         // player not ready
       }
-    }, 500);
+    }, 1000);
 
     return () => window.clearInterval(timer);
   }, [status, playerReady, session.startUtcMs]);
@@ -507,14 +661,29 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
   }, [status, isPlaying, session.id]);
 
   const handleJoinLive = () => {
+    revealControlsTemporarily();
     const p = playerRef.current;
-    if (!p) return;
+    const YT = ytNamespaceRef.current;
+    if (!p || !playerReady) {
+      pendingJoinRef.current = true;
+      setIsStarting(true);
+      setNeedsUserJoin(false);
+      setSyncNotice('Connecting live stream at IST frame...');
+      window.setTimeout(() => setSyncNotice(null), 2000);
+      return;
+    }
+
     const liveTotalSec = Math.max(
       0,
       Math.floor((nowUtcRef.current - sessionRef.current.startUtcMs) / 1000)
     );
     const target = resolveLivePartTarget(sessionRef.current, liveTotalSec);
+
     try {
+      setIsStarting(true);
+      setNeedsUserJoin(false);
+      lastSeekAtMsRef.current = Date.now();
+
       if (target.youtubeId !== activeYoutubeIdRef.current) {
         activeYoutubeIdRef.current = target.youtubeId;
         activePartIndexRef.current = target.partIndex;
@@ -523,38 +692,97 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
           count: target.partCount,
           title: target.partTitle,
         });
-        p.loadVideoById({ videoId: target.youtubeId, startSeconds: target.partElapsedSec });
+        p.unMute();
+        p.setVolume(volumeRef.current);
+        setIsMuted(false);
+        p.loadVideoById({ videoId: target.youtubeId, startSeconds: Math.floor(target.partElapsedSec) });
         p.setPlaybackRate(1);
-        setNeedsUserJoin(false);
-        revealControlsTemporarily();
-        return;
+      } else {
+        const ytDur = p.getDuration ? p.getDuration() : 0;
+        if (target.partIndex === target.partCount - 1 && ytDur > 0 && target.partElapsedSec >= ytDur) {
+          setSourceEndedEarly(true);
+          setIsStarting(false);
+          return;
+        }
+        p.unMute();
+        p.setVolume(volumeRef.current);
+        setIsMuted(false);
+        const cur = p.getCurrentTime ? p.getCurrentTime() : 0;
+        if (Math.abs((cur || 0) - target.partElapsedSec) > 3) {
+          p.seekTo(target.partElapsedSec, true);
+        }
+        p.setPlaybackRate(1);
+        p.playVideo();
       }
 
-      const ytDur = p.getDuration();
-      if (target.partIndex === target.partCount - 1 && ytDur > 0 && target.partElapsedSec >= ytDur) {
-        setSourceEndedEarly(true);
-        return;
-      }
-      p.seekTo(target.partElapsedSec, true);
-      p.setPlaybackRate(1);
-      p.playVideo();
-      setNeedsUserJoin(false);
-      revealControlsTemporarily();
+      // Watchdog: if browser autoplay policy rejects unmuted playVideo via postMessage,
+      // automatically fall back to muted playback so video starts immediately at IST frame.
+      clearJoinWatchdog();
+      joinWatchdogRef.current = window.setTimeout(() => {
+        const currentPlayer = playerRef.current;
+        if (!currentPlayer || !YT) return;
+        try {
+          const st = currentPlayer.getPlayerState();
+          if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) {
+            lastSeekAtMsRef.current = Date.now();
+            currentPlayer.mute();
+            setIsMuted(true);
+            currentPlayer.playVideo();
+            setSyncNotice('Started muted · Tap for Sound');
+            window.setTimeout(() => setSyncNotice(null), 2600);
+
+            joinWatchdogRef.current = window.setTimeout(() => {
+              try {
+                const st2 = currentPlayer.getPlayerState();
+                if (st2 !== YT.PlayerState.PLAYING && st2 !== YT.PlayerState.BUFFERING) {
+                  setIsStarting(false);
+                  setNeedsUserJoin(false);
+                  setDirectIframeTap(true);
+                }
+              } catch {
+                setIsStarting(false);
+                setNeedsUserJoin(false);
+                setDirectIframeTap(true);
+              }
+            }, 1400);
+          }
+        } catch {
+          setIsStarting(false);
+          setNeedsUserJoin(true);
+        }
+      }, 950);
     } catch {
-      // ignore
+      setIsStarting(false);
+      setNeedsUserJoin(true);
     }
+  };
+
+  const handleStageClick = () => {
+    if (!isPlaying && !sourceEndedEarly && !loadError) {
+      handleJoinLive();
+      return;
+    }
+    if (isPlaying && isMuted) {
+      handleToggleMute();
+      return;
+    }
+    revealControlsTemporarily();
   };
 
   const handleLiveEdgeButton = () => {
     revealControlsTemporarily();
     const p = playerRef.current;
-    if (!p || status !== 'LIVE') return;
+    if (!p || !playerReady || status !== 'LIVE') {
+      handleJoinLive();
+      return;
+    }
     const liveTotalSec = Math.max(
       0,
       Math.floor((nowUtcRef.current - sessionRef.current.startUtcMs) / 1000)
     );
     const target = resolveLivePartTarget(sessionRef.current, liveTotalSec);
     try {
+      lastSeekAtMsRef.current = Date.now();
       if (target.youtubeId !== activeYoutubeIdRef.current) {
         activeYoutubeIdRef.current = target.youtubeId;
         activePartIndexRef.current = target.partIndex;
@@ -563,14 +791,18 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
           count: target.partCount,
           title: target.partTitle,
         });
-        p.loadVideoById({ videoId: target.youtubeId, startSeconds: target.partElapsedSec });
+        p.loadVideoById({ videoId: target.youtubeId, startSeconds: Math.floor(target.partElapsedSec) });
       } else {
-        p.seekTo(target.partElapsedSec, true);
+        const cur = p.getCurrentTime ? p.getCurrentTime() : 0;
+        if (Math.abs((cur || 0) - target.partElapsedSec) > 2.5) {
+          p.seekTo(target.partElapsedSec, true);
+        }
         p.playVideo();
       }
       p.setPlaybackRate(1);
-      setSyncNotice('At live IST edge');
-      window.setTimeout(() => setSyncNotice(null), 1400);
+      setNeedsUserJoin(false);
+      setSyncNotice('Synced to live IST edge');
+      window.setTimeout(() => setSyncNotice(null), 1600);
     } catch {
       // ignore
     }
@@ -781,10 +1013,12 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
 
                 {/* Transparent full-surface shield blocking YouTube scrub bar, speed menu, and right-click */}
                 <div
-                  className="absolute inset-0 z-10 bg-transparent cursor-pointer"
-                  onClick={revealControlsTemporarily}
+                  className={`absolute inset-0 z-10 bg-transparent ${
+                    !isPlaying && directIframeTap ? 'pointer-events-none' : 'cursor-pointer'
+                  }`}
+                  onClick={handleStageClick}
                   onContextMenu={(e) => e.preventDefault()}
-                  aria-label="Locked live stream shield"
+                  aria-label={!isPlaying ? 'Click to start live IST stream' : 'Locked live stream shield'}
                 />
 
                 {/* YouTube-style Top Gradient Title Overlay */}
@@ -805,11 +1039,26 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
                 </div>
 
                 {loadError && (
-                  <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/95 p-6 text-center">
-                    <p className="text-sm font-semibold text-rose-400">{loadError}</p>
-                    <p className="mt-2 text-xs text-slate-400">
-                      Video ID: {session.youtubeId}
-                    </p>
+                  <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/95 p-6 text-center gap-3">
+                    <p className="text-sm font-semibold text-rose-400 max-w-md">{loadError}</p>
+                    <div className="flex flex-wrap items-center justify-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setPlayerRetryKey((k) => k + 1)}
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#FF0000] hover:bg-[#e60000] text-white text-xs font-semibold transition-colors"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        Retry Live Stream
+                      </button>
+                      <a
+                        href={`https://www.youtube.com/watch?v=${activeYoutubeIdRef.current}&t=${Math.floor(resolveLivePartTarget(session, elapsedSec).partElapsedSec)}s`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold transition-colors"
+                      >
+                        Watch on YouTube (IST Frame)
+                      </a>
+                    </div>
                   </div>
                 )}
 
@@ -825,18 +1074,64 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
                   </div>
                 )}
 
-                {needsUserJoin && !sourceEndedEarly && !loadError && (
-                  <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/65 p-6 text-center">
+                {!isPlaying && isStarting && !needsUserJoin && !sourceEndedEarly && !loadError && (
+                  <div
+                    onClick={handleJoinLive}
+                    className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/55 p-6 text-center cursor-pointer"
+                  >
+                    <Loader2 className="w-8 h-8 text-[#FF0000] animate-spin mb-2" />
+                    <p className="text-xs font-semibold text-white">
+                      Syncing to IST Live Frame...
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-300">
+                      Click anywhere if stream doesn&apos;t auto-start
+                    </p>
+                  </div>
+                )}
+
+                {!isPlaying && needsUserJoin && !directIframeTap && !sourceEndedEarly && !loadError && (
+                  <div
+                    onClick={handleJoinLive}
+                    className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/65 p-6 text-center cursor-pointer"
+                  >
                     <button
                       type="button"
-                      onClick={handleJoinLive}
-                      aria-label="Join Live Stream"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleJoinLive();
+                      }}
+                      aria-label="Watch Live on IST Time Frame"
                       className="inline-flex items-center gap-3 px-6 py-3.5 rounded-full bg-[#FF0000] hover:bg-[#e60000] text-white text-sm font-semibold shadow-xl transition-transform active:scale-95"
                     >
                       <Play className="w-5 h-5 fill-current" />
-                      Watch Live
+                      Watch Live (IST Synced)
                     </button>
+                    <p className="mt-2.5 text-xs text-slate-300">
+                      Click to start at current IST broadcast position
+                    </p>
                   </div>
+                )}
+
+                {!isPlaying && directIframeTap && !sourceEndedEarly && !loadError && (
+                  <div className="pointer-events-none absolute top-14 inset-x-0 z-30 flex justify-center px-4">
+                    <span className="px-3.5 py-1.5 rounded-full bg-black/85 border border-white/20 text-xs font-medium text-white shadow-lg">
+                      Tap the center play button to start at live IST time
+                    </span>
+                  </div>
+                )}
+
+                {isPlaying && isMuted && !loadError && !sourceEndedEarly && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleToggleMute();
+                    }}
+                    className="absolute top-14 left-4 z-30 inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-black/80 hover:bg-black text-white border border-white/20 text-xs font-semibold shadow-lg transition-colors"
+                  >
+                    <VolumeX className="w-4 h-4 text-[#FF0000]" />
+                    Tap for Sound
+                  </button>
                 )}
 
                 {syncNotice && (

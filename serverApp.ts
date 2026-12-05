@@ -5,6 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { buildMaraLockedClasses } from './src/lib/maraScheduleSeed.ts';
+import { buildRevisionLockedClasses } from './src/lib/revisionScheduleSeed.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -22,6 +23,14 @@ const ALLOWED_SUBJECTS = new Set([
   'General',
 ]);
 
+export interface JoinedStreamPartRecord {
+  youtubeId: string;
+  title: string;
+  durationSeconds: number;
+  startOffsetSeconds: number;
+  endOffsetSeconds: number;
+}
+
 export interface LockedClassRecord {
   id: string;
   title: string;
@@ -30,8 +39,11 @@ export interface LockedClassRecord {
   chapter: string;
   dayLabel?: string;
   slotLabel?: string;
+  category?: 'MARATHON' | 'REVISION' | 'CUSTOM';
+  seriesName?: string;
   youtubeId: string;
   youtubeUrl: string;
+  parts?: JoinedStreamPartRecord[];
   startUtcMs: number;
   durationMinutes: number;
   durationSeconds?: number;
@@ -85,6 +97,39 @@ if (!LEDGER_FILE.startsWith(DATA_DIR + path.sep)) {
 
 let memoryStore: LedgerStore | null = null;
 
+function buildInitialSeededClasses(): LockedClassRecord[] {
+  return [...buildMaraLockedClasses(), ...buildRevisionLockedClasses()];
+}
+
+function hydrateMissingSeeds(existing: LockedClassRecord[]): {
+  classes: LockedClassRecord[];
+  changed: boolean;
+} {
+  let changed = false;
+  const classes = existing.map((c) => {
+    if (!c.category && c.dayLabel && /^N\d+$/.test(c.dayLabel)) {
+      changed = true;
+      return {
+        ...c,
+        category: 'MARATHON' as const,
+        seriesName: c.seriesName || '42-Day Mara Plan',
+      };
+    }
+    return c;
+  });
+
+  const existingIds = new Set(classes.map((c) => c.id));
+  for (const rev of buildRevisionLockedClasses()) {
+    if (!existingIds.has(rev.id)) {
+      classes.push(rev);
+      existingIds.add(rev.id);
+      changed = true;
+    }
+  }
+
+  return { classes, changed };
+}
+
 function ensureStore(): LedgerStore {
   if (memoryStore && memoryStore.classes.length > 0) {
     return memoryStore;
@@ -96,7 +141,7 @@ function ensureStore(): LedgerStore {
     }
     if (!fs.existsSync(LEDGER_FILE)) {
       const initial: LedgerStore = {
-        classes: buildMaraLockedClasses(),
+        classes: buildInitialSeededClasses(),
         bookmarks: [],
         attendance: [],
       };
@@ -107,20 +152,25 @@ function ensureStore(): LedgerStore {
 
     const raw = fs.readFileSync(LEDGER_FILE, 'utf8');
     const parsed = JSON.parse(raw) as Partial<LedgerStore>;
-    const classes = Array.isArray(parsed.classes) ? parsed.classes : [];
+    const rawClasses = Array.isArray(parsed.classes) ? parsed.classes : [];
+    const hydrated =
+      rawClasses.length > 0
+        ? hydrateMissingSeeds(rawClasses)
+        : { classes: buildInitialSeededClasses(), changed: true };
+
     const store: LedgerStore = {
-      classes: classes.length > 0 ? classes : buildMaraLockedClasses(),
+      classes: hydrated.classes,
       bookmarks: Array.isArray(parsed.bookmarks) ? parsed.bookmarks : [],
       attendance: Array.isArray(parsed.attendance) ? parsed.attendance : [],
     };
-    if (classes.length === 0) {
+    if (hydrated.changed) {
       writeStore(store);
     }
     memoryStore = store;
     return store;
   } catch {
     const fallback: LedgerStore = {
-      classes: buildMaraLockedClasses(),
+      classes: buildInitialSeededClasses(),
       bookmarks: [],
       attendance: [],
     };
@@ -302,6 +352,7 @@ export function createClassroomApiApp() {
       subject,
       instructor: rawInstructor,
       chapter: rawChapter,
+      category: 'CUSTOM',
       youtubeId,
       youtubeUrl: `https://www.youtube.com/watch?v=${youtubeId}`,
       startUtcMs,

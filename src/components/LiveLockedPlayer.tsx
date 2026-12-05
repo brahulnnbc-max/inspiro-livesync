@@ -30,6 +30,56 @@ interface LiveLockedPlayerProps {
 
 const BACKDROP_IMAGE = '/src/assets/images/lecture_stage_backdrop_1796438742984.jpg';
 
+interface ResolvedPartTarget {
+  partIndex: number;
+  partCount: number;
+  partTitle: string | null;
+  youtubeId: string;
+  partElapsedSec: number;
+  partDurationSec: number;
+}
+
+function resolveLivePartTarget(
+  session: LockedClassSession,
+  totalElapsedSec: number
+): ResolvedPartTarget {
+  const parts = session.parts;
+  if (!parts || parts.length === 0) {
+    return {
+      partIndex: 0,
+      partCount: 1,
+      partTitle: null,
+      youtubeId: session.youtubeId,
+      partElapsedSec: Math.max(0, totalElapsedSec),
+      partDurationSec: session.durationSeconds ?? session.durationMinutes * 60,
+    };
+  }
+
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    if (totalElapsedSec < part.endOffsetSeconds || i === parts.length - 1) {
+      return {
+        partIndex: i,
+        partCount: parts.length,
+        partTitle: part.title,
+        youtubeId: part.youtubeId,
+        partElapsedSec: Math.max(0, totalElapsedSec - part.startOffsetSeconds),
+        partDurationSec: part.durationSeconds,
+      };
+    }
+  }
+
+  const last = parts[parts.length - 1];
+  return {
+    partIndex: parts.length - 1,
+    partCount: parts.length,
+    partTitle: last.title,
+    youtubeId: last.youtubeId,
+    partElapsedSec: Math.max(0, totalElapsedSec - last.startOffsetSeconds),
+    partDurationSec: last.durationSeconds,
+  };
+}
+
 export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
   session,
   nowUtcMs,
@@ -42,9 +92,13 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const playerHostRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<YTPlayerInstance | null>(null);
+  const activeYoutubeIdRef = useRef<string>(session.youtubeId);
+  const activePartIndexRef = useRef<number>(0);
   const hideControlsTimerRef = useRef<number | null>(null);
   const nowUtcRef = useRef(nowUtcMs);
   nowUtcRef.current = nowUtcMs;
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
 
   const [playerReady, setPlayerReady] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -58,6 +112,15 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [sourceEndedEarly, setSourceEndedEarly] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [activePartInfo, setActivePartInfo] = useState<{
+    index: number;
+    count: number;
+    title: string | null;
+  }>({
+    index: 0,
+    count: session.parts?.length ?? 1,
+    title: session.parts?.[0]?.title ?? null,
+  });
 
   const [noteInput, setNoteInput] = useState('');
   const [savingNote, setSavingNote] = useState(false);
@@ -200,13 +263,21 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
         const mountNode = document.createElement('div');
         hostEl.appendChild(mountNode);
 
-        const initialOffset = Math.max(
+        const initialTotalOffset = Math.max(
           0,
           Math.floor((nowUtcRef.current - session.startUtcMs) / 1000)
         );
+        const initialTarget = resolveLivePartTarget(session, initialTotalOffset);
+        activeYoutubeIdRef.current = initialTarget.youtubeId;
+        activePartIndexRef.current = initialTarget.partIndex;
+        setActivePartInfo({
+          index: initialTarget.partIndex,
+          count: initialTarget.partCount,
+          title: initialTarget.partTitle,
+        });
 
         const ytPlayer = new YT.Player(mountNode, {
-          videoId: session.youtubeId,
+          videoId: initialTarget.youtubeId,
           width: '100%',
           height: '100%',
           playerVars: {
@@ -218,7 +289,7 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
             rel: 0,
             iv_load_policy: 3,
             playsinline: 1,
-            start: initialOffset,
+            start: initialTarget.partElapsedSec,
             origin: window.location.origin,
           },
           events: {
@@ -235,26 +306,40 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
                 } else {
                   p.unMute();
                 }
-                const liveSec = Math.max(
+                const liveTotalSec = Math.max(
                   0,
-                  Math.floor((nowUtcRef.current - session.startUtcMs) / 1000)
+                  Math.floor((nowUtcRef.current - sessionRef.current.startUtcMs) / 1000)
                 );
+                const readyTarget = resolveLivePartTarget(sessionRef.current, liveTotalSec);
+                activeYoutubeIdRef.current = readyTarget.youtubeId;
+                activePartIndexRef.current = readyTarget.partIndex;
+                setActivePartInfo({
+                  index: readyTarget.partIndex,
+                  count: readyTarget.partCount,
+                  title: readyTarget.partTitle,
+                });
+
                 const ytDur = Math.round(p.getDuration());
                 if (
-                  session.needsExactDurationSync &&
+                  sessionRef.current.needsExactDurationSync &&
+                  (!sessionRef.current.parts || sessionRef.current.parts.length <= 1) &&
                   ytDur >= 60 &&
                   ytDur <= 43200
                 ) {
-                  syncClassExactDuration(session.id, ytDur)
+                  syncClassExactDuration(sessionRef.current.id, ytDur)
                     .then((res) => onClassesSynced(res.classes))
                     .catch(() => {
                       // ignore
                     });
                 }
-                if (ytDur > 0 && liveSec >= ytDur) {
+                if (
+                  readyTarget.partIndex === readyTarget.partCount - 1 &&
+                  ytDur > 0 &&
+                  readyTarget.partElapsedSec >= ytDur
+                ) {
                   setSourceEndedEarly(true);
                 } else {
-                  p.seekTo(liveSec, true);
+                  p.seekTo(readyTarget.partElapsedSec, true);
                   p.playVideo();
                 }
               } catch {
@@ -274,6 +359,35 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
                 setNeedsUserJoin(true);
                 setControlsVisible(true);
               } else if (state === YT.PlayerState.ENDED) {
+                const curParts = sessionRef.current.parts;
+                if (curParts && activePartIndexRef.current + 1 < curParts.length) {
+                  const nextPartIndex = activePartIndexRef.current + 1;
+                  const nextPart = curParts[nextPartIndex];
+                  const liveTotalSec = Math.max(
+                    0,
+                    Math.floor((nowUtcRef.current - sessionRef.current.startUtcMs) / 1000)
+                  );
+                  const nextOffset = Math.max(0, liveTotalSec - nextPart.startOffsetSeconds);
+                  activeYoutubeIdRef.current = nextPart.youtubeId;
+                  activePartIndexRef.current = nextPartIndex;
+                  setActivePartInfo({
+                    index: nextPartIndex,
+                    count: curParts.length,
+                    title: nextPart.title,
+                  });
+                  try {
+                    ev.target.loadVideoById({
+                      videoId: nextPart.youtubeId,
+                      startSeconds: nextOffset,
+                    });
+                    ev.target.setPlaybackRate(1);
+                    setSyncNotice(`Streaming Part ${nextPartIndex + 1} of ${curParts.length} · 0s gap`);
+                    window.setTimeout(() => setSyncNotice(null), 2200);
+                    return;
+                  } catch {
+                    // fallback to ended notice
+                  }
+                }
                 setIsPlaying(false);
                 setSourceEndedEarly(true);
                 setControlsVisible(true);
@@ -331,20 +445,45 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
           p.setPlaybackRate(1);
         }
 
-        const expectedSec = Math.max(
+        const totalExpectedSec = Math.max(
           0,
-          Math.floor((nowUtcRef.current - session.startUtcMs) / 1000)
+          Math.floor((nowUtcRef.current - sessionRef.current.startUtcMs) / 1000)
         );
+        const target = resolveLivePartTarget(sessionRef.current, totalExpectedSec);
+
+        if (target.youtubeId !== activeYoutubeIdRef.current) {
+          activeYoutubeIdRef.current = target.youtubeId;
+          activePartIndexRef.current = target.partIndex;
+          setActivePartInfo({
+            index: target.partIndex,
+            count: target.partCount,
+            title: target.partTitle,
+          });
+          setSourceEndedEarly(false);
+          p.loadVideoById({
+            videoId: target.youtubeId,
+            startSeconds: target.partElapsedSec,
+          });
+          p.setPlaybackRate(1);
+          setSyncNotice(`Part ${target.partIndex + 1} of ${target.partCount} · Joined Stream`);
+          window.setTimeout(() => setSyncNotice(null), 2200);
+          return;
+        }
+
         const ytDuration = p.getDuration();
 
-        if (ytDuration > 0 && expectedSec >= ytDuration) {
+        if (
+          target.partIndex === target.partCount - 1 &&
+          ytDuration > 0 &&
+          target.partElapsedSec >= ytDuration
+        ) {
           setSourceEndedEarly(true);
           return;
         }
 
         const currentTime = p.getCurrentTime();
-        if (Math.abs(currentTime - expectedSec) > 2.5) {
-          p.seekTo(expectedSec, true);
+        if (Math.abs(currentTime - target.partElapsedSec) > 2.5) {
+          p.seekTo(target.partElapsedSec, true);
           setSyncNotice('Synced to live edge');
           window.setTimeout(() => setSyncNotice(null), 1600);
         }
@@ -370,14 +509,33 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
   const handleJoinLive = () => {
     const p = playerRef.current;
     if (!p) return;
-    const liveSec = Math.max(0, Math.floor((nowUtcRef.current - session.startUtcMs) / 1000));
+    const liveTotalSec = Math.max(
+      0,
+      Math.floor((nowUtcRef.current - sessionRef.current.startUtcMs) / 1000)
+    );
+    const target = resolveLivePartTarget(sessionRef.current, liveTotalSec);
     try {
+      if (target.youtubeId !== activeYoutubeIdRef.current) {
+        activeYoutubeIdRef.current = target.youtubeId;
+        activePartIndexRef.current = target.partIndex;
+        setActivePartInfo({
+          index: target.partIndex,
+          count: target.partCount,
+          title: target.partTitle,
+        });
+        p.loadVideoById({ videoId: target.youtubeId, startSeconds: target.partElapsedSec });
+        p.setPlaybackRate(1);
+        setNeedsUserJoin(false);
+        revealControlsTemporarily();
+        return;
+      }
+
       const ytDur = p.getDuration();
-      if (ytDur > 0 && liveSec >= ytDur) {
+      if (target.partIndex === target.partCount - 1 && ytDur > 0 && target.partElapsedSec >= ytDur) {
         setSourceEndedEarly(true);
         return;
       }
-      p.seekTo(liveSec, true);
+      p.seekTo(target.partElapsedSec, true);
       p.setPlaybackRate(1);
       p.playVideo();
       setNeedsUserJoin(false);
@@ -391,11 +549,26 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
     revealControlsTemporarily();
     const p = playerRef.current;
     if (!p || status !== 'LIVE') return;
-    const liveSec = Math.max(0, Math.floor((nowUtcRef.current - session.startUtcMs) / 1000));
+    const liveTotalSec = Math.max(
+      0,
+      Math.floor((nowUtcRef.current - sessionRef.current.startUtcMs) / 1000)
+    );
+    const target = resolveLivePartTarget(sessionRef.current, liveTotalSec);
     try {
-      p.seekTo(liveSec, true);
+      if (target.youtubeId !== activeYoutubeIdRef.current) {
+        activeYoutubeIdRef.current = target.youtubeId;
+        activePartIndexRef.current = target.partIndex;
+        setActivePartInfo({
+          index: target.partIndex,
+          count: target.partCount,
+          title: target.partTitle,
+        });
+        p.loadVideoById({ videoId: target.youtubeId, startSeconds: target.partElapsedSec });
+      } else {
+        p.seekTo(target.partElapsedSec, true);
+        p.playVideo();
+      }
       p.setPlaybackRate(1);
-      p.playVideo();
       setSyncNotice('At live IST edge');
       window.setTimeout(() => setSyncNotice(null), 1400);
     } catch {
@@ -626,6 +799,7 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
                     </p>
                     <p className="text-xs text-white/75 truncate">
                       {session.instructor} · {session.subject}
+                      {activePartInfo.count > 1 && ` · Part ${activePartInfo.index + 1} of ${activePartInfo.count} (Joined)`}
                     </p>
                   </div>
                 </div>
@@ -801,11 +975,27 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
             </h2>
           </div>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
+            {session.seriesName && (
+              <>
+                <span className="font-semibold text-sky-600 dark:text-sky-400">
+                  {session.seriesName}
+                </span>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
             <span className="font-medium text-slate-800 dark:text-slate-200">{session.subject}</span>
             <span aria-hidden="true">·</span>
             <span>{session.instructor}</span>
             <span aria-hidden="true">·</span>
             <span className="font-mono">Started {formatIstDateTimeHMS(session.startUtcMs)}</span>
+            {activePartInfo.count > 1 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {activePartInfo.count} Parts Joined (0s gap)
+                </span>
+              </>
+            )}
             <span aria-hidden="true">·</span>
             <span>Locked Live Broadcast</span>
           </div>

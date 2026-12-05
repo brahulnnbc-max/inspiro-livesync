@@ -2,6 +2,7 @@ export interface YTPlayerInstance {
   destroy: () => void;
   playVideo: () => void;
   pauseVideo: () => void;
+  loadVideoById: (options: { videoId: string; startSeconds?: number }) => void;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
   getCurrentTime: () => number;
   getDuration: () => number;

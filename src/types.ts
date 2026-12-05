@@ -2,6 +2,16 @@ export type Subject = 'Physics' | 'Chemistry' | 'Mathematics' | 'Biology' | 'Gen
 
 export type ClassLifecycleStatus = 'UPCOMING' | 'LIVE' | 'ENDED';
 
+export type ClassCategory = 'MARATHON' | 'REVISION' | 'CUSTOM';
+
+export interface JoinedStreamPart {
+  youtubeId: string;
+  title: string;
+  durationSeconds: number;
+  startOffsetSeconds: number;
+  endOffsetSeconds: number;
+}
+
 export interface LockedClassSession {
   id: string;
   title: string;
@@ -10,8 +20,11 @@ export interface LockedClassSession {
   chapter: string;
   dayLabel?: string;
   slotLabel?: string;
+  category?: ClassCategory;
+  seriesName?: string;
   youtubeId: string;
   youtubeUrl: string;
+  parts?: JoinedStreamPart[];
   startUtcMs: number;
   durationMinutes: number; // Strictly 1 to 720 (up to 12 hours)
   durationSeconds?: number; // Exact video length in seconds (up to 43200s)

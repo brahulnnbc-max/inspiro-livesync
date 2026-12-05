@@ -17,6 +17,7 @@ interface TimetableViewProps {
 
 type StatusFilter = 'ALL' | ClassLifecycleStatus;
 type SubjectFilter = 'ALL' | Subject;
+type TrackFilter = 'ALL' | 'REVISION' | 'MARATHON';
 
 const STATUS_TABS: { id: StatusFilter; label: string }[] = [
   { id: 'ALL', label: 'All Classes' },
@@ -43,15 +44,18 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
 }) => {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [subjectFilter, setSubjectFilter] = useState<SubjectFilter>('ALL');
+  const [trackFilter, setTrackFilter] = useState<TrackFilter>('ALL');
 
   const filtered = useMemo(() => {
     return classes.filter((cls) => {
       const st = getClassLifecycleStatus(cls, nowUtcMs);
       if (statusFilter !== 'ALL' && st !== statusFilter) return false;
       if (subjectFilter !== 'ALL' && cls.subject !== subjectFilter) return false;
+      if (trackFilter === 'REVISION' && cls.category !== 'REVISION') return false;
+      if (trackFilter === 'MARATHON' && cls.category === 'REVISION') return false;
       return true;
     });
-  }, [classes, nowUtcMs, statusFilter, subjectFilter]);
+  }, [classes, nowUtcMs, statusFilter, subjectFilter, trackFilter]);
 
   return (
     <section className="space-y-6">
@@ -82,6 +86,17 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
               </button>
             ))}
           </div>
+
+          <select
+            aria-label="Filter by schedule track"
+            value={trackFilter}
+            onChange={(e) => setTrackFilter(e.target.value as TrackFilter)}
+            className="px-3 py-2 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111827] text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500"
+          >
+            <option value="ALL">All Tracks</option>
+            <option value="REVISION">Revision Series (6 AM)</option>
+            <option value="MARATHON">Main Marathon (10 AM)</option>
+          </select>
 
           <select
             aria-label="Filter by subject"
@@ -150,6 +165,14 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
                     )}
                     <span className="text-slate-400" aria-hidden="true">·</span>
                     <span className="font-medium text-slate-700 dark:text-slate-300">{cls.subject}</span>
+                    {cls.seriesName && (
+                      <>
+                        <span className="text-slate-400" aria-hidden="true">·</span>
+                        <span className="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400 font-medium">
+                          {cls.seriesName}
+                        </span>
+                      </>
+                    )}
                     <span className="text-slate-400" aria-hidden="true">·</span>
                     <span className="text-slate-500 dark:text-slate-400">{cls.instructor}</span>
                   </div>

@@ -79,23 +79,28 @@ export const MaraPlanChecklistView: React.FC<MaraPlanChecklistViewProps> = ({
   const [filter, setFilter] = useState<ChecklistFilter>('ALL');
   const [showOriginalChart, setShowOriginalChart] = useState(false);
 
+  const marathonClasses = useMemo(
+    () => classes.filter((c) => c.category !== 'REVISION'),
+    [classes]
+  );
+
   const classesByDayAndDate = useMemo(() => {
     const byDate = new Map<string, LockedClassSession[]>();
-    for (const c of classes) {
+    for (const c of marathonClasses) {
       const dateKey = getIstDateKey(c.startUtcMs);
       const arr = byDate.get(dateKey) ?? [];
       arr.push(c);
       byDate.set(dateKey, arr);
     }
     return byDate;
-  }, [classes]);
+  }, [marathonClasses]);
 
   const evaluatedRows = useMemo(() => {
     return MARA_ROWS.map((row) => {
       const dateMatched = classesByDayAndDate.get(row.istDateYmd) ?? [];
-      const dayMatched = classes.filter((c) => c.dayLabel === row.dayLabel);
+      const dayMatched = marathonClasses.filter((c) => c.dayLabel === row.dayLabel);
 
-      // Combine classes belonging to this dayLabel or scheduled on this IST date
+      // Combine marathon/custom classes belonging to this dayLabel or scheduled on this IST date
       const combinedMap = new Map<string, LockedClassSession>();
       for (const c of dayMatched) combinedMap.set(c.id, c);
       for (const c of dateMatched) combinedMap.set(c.id, c);

@@ -13,8 +13,9 @@ import { ScheduleClassModal } from './components/ScheduleClassModal';
 import { TimetableView } from './components/TimetableView';
 import { AttendanceView, NotesView } from './components/NotesAndAttendanceView';
 import { MaraPlanChecklistView } from './components/MaraPlanChecklistView';
+import { RevisionSeriesView } from './components/RevisionSeriesView';
 
-type ActiveTab = 'CLASSROOM' | 'TIMETABLE' | 'MARA_PLAN' | 'NOTES' | 'ATTENDANCE';
+type ActiveTab = 'CLASSROOM' | 'TIMETABLE' | 'MARA_PLAN' | 'REVISION_SERIES' | 'NOTES' | 'ATTENDANCE';
 
 const BACKDROP_IMAGE = '/src/assets/images/lecture_stage_backdrop_1796438742984.jpg';
 
@@ -172,6 +173,7 @@ export default function App() {
                 { id: 'CLASSROOM', label: 'Live Classroom' },
                 { id: 'TIMETABLE', label: 'Timetable' },
                 { id: 'MARA_PLAN', label: 'Mara Plan' },
+                { id: 'REVISION_SERIES', label: 'Revision Series' },
                 { id: 'NOTES', label: 'Notes' },
                 { id: 'ATTENDANCE', label: 'Attendance' },
               ] as const
@@ -215,6 +217,7 @@ export default function App() {
             { id: 'CLASSROOM', label: 'Classroom' },
             { id: 'TIMETABLE', label: 'Timetable' },
             { id: 'MARA_PLAN', label: 'Mara Plan' },
+            { id: 'REVISION_SERIES', label: 'Revision Series' },
             { id: 'NOTES', label: 'Notes' },
             { id: 'ATTENDANCE', label: 'Attendance' },
           ] as const
@@ -368,6 +371,15 @@ export default function App() {
                 classes={classes}
                 onSelectClass={handleSelectClassFromTimetable}
                 onQuickSchedule={handleOpenQuickSchedule}
+              />
+            )}
+
+            {activeTab === 'REVISION_SERIES' && (
+              <RevisionSeriesView
+                classes={classes}
+                nowUtcMs={nowUtcMs}
+                selectedClassId={selectedClassId}
+                onSelectClass={handleSelectClassFromTimetable}
               />
             )}
 

@@ -8,6 +8,8 @@ export interface SeededClassRecord {
   chapter: string;
   dayLabel: string;
   slotLabel: string;
+  category: 'MARATHON';
+  seriesName: string;
   youtubeId: string;
   youtubeUrl: string;
   startUtcMs: number;
@@ -722,6 +724,8 @@ export function buildMaraLockedClasses(): SeededClassRecord[] {
         chapter: slot.chapter,
         dayLabel: day.dayLabel,
         slotLabel: slot.slotLabel,
+        category: 'MARATHON',
+        seriesName: '42-Day Mara Plan',
         youtubeId: slot.youtubeId,
         youtubeUrl: `https://www.youtube.com/watch?v=${slot.youtubeId}`,
         startUtcMs: cursorUtcMs,

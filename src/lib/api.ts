@@ -1,4 +1,10 @@
-import type { AttendanceRecord, ClassBookmark, LockedClassSession, Subject } from '../types';
+import type {
+  AttendanceRecord,
+  ClassBookmark,
+  LockedClassSession,
+  StudyBuddyDrillSlot,
+  Subject,
+} from '../types';
 
 export interface CreateClassPayload {
   title: string;
@@ -14,6 +20,7 @@ const LS_CLASSES_KEY = 'inspiro_locked_classes_v1';
 const LS_DURATION_SYNC_KEY = 'inspiro_duration_sync_v1';
 const LS_BOOKMARKS_KEY = 'inspiro_locked_bookmarks_v1';
 const LS_ATTENDANCE_KEY = 'inspiro_locked_attendance_v1';
+const LS_STUDY_BUDDY_KEY = 'inspiro_study_buddy_v1';
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -282,3 +289,163 @@ export async function pingLiveAttendance(
 
   throw new Error('Attendance sync skipped.');
 }
+
+function mergeStudyBuddyDrills(
+  serverDrills: StudyBuddyDrillSlot[],
+  cachedDrills: StudyBuddyDrillSlot[]
+): StudyBuddyDrillSlot[] {
+  const byDay = new Map<string, StudyBuddyDrillSlot>();
+  for (const d of [...cachedDrills, ...serverDrills]) {
+    const existing = byDay.get(d.dayLabel);
+    if (!existing) {
+      byDay.set(d.dayLabel, d);
+    } else {
+      byDay.set(d.dayLabel, {
+        ...existing,
+        ...d,
+        checkedInUtcMs: d.checkedInUtcMs ?? existing.checkedInUtcMs,
+        completedUtcMs: d.completedUtcMs ?? existing.completedUtcMs,
+        scoreText: d.scoreText || existing.scoreText,
+        errorCopyNote: d.errorCopyNote || existing.errorCopyNote,
+      });
+    }
+  }
+  return Array.from(byDay.values()).sort((a, b) => a.startUtcMs - b.startUtcMs);
+}
+
+export async function fetchStudyBuddyDrills(): Promise<{
+  drills: StudyBuddyDrillSlot[];
+  serverNowUtcMs: number;
+}> {
+  const res = await fetch('/api/study-buddy');
+  if (!res.ok) {
+    throw new Error('Failed to load Study Buddy drills.');
+  }
+  const data = (await res.json()) as {
+    drills: StudyBuddyDrillSlot[];
+    serverNowUtcMs: number;
+  };
+  const cached = readJson<StudyBuddyDrillSlot[]>(LS_STUDY_BUDDY_KEY, []);
+  const merged = mergeStudyBuddyDrills(data.drills, cached);
+  writeJson(LS_STUDY_BUDDY_KEY, merged);
+  return { drills: merged, serverNowUtcMs: data.serverNowUtcMs };
+}
+
+export async function lockStudyBuddyDay(payload: {
+  dayLabel: string;
+  istDateYmd: string;
+  chaptersText: string;
+  subjectsText: string;
+  startUtcMs: number;
+}): Promise<{ slot: StudyBuddyDrillSlot; drills: StudyBuddyDrillSlot[] }> {
+  const res = await fetch('/api/study-buddy/lock-day', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || 'Unable to lock Study Buddy slot.');
+  }
+  const cached = readJson<StudyBuddyDrillSlot[]>(LS_STUDY_BUDDY_KEY, []);
+  const merged = mergeStudyBuddyDrills(data.drills as StudyBuddyDrillSlot[], cached);
+  writeJson(LS_STUDY_BUDDY_KEY, merged);
+  return { slot: data.slot as StudyBuddyDrillSlot, drills: merged };
+}
+
+export async function lockStudyBuddyBulk(
+  slots: Array<{
+    dayLabel: string;
+    istDateYmd: string;
+    chaptersText: string;
+    subjectsText: string;
+    startUtcMs: number;
+  }>
+): Promise<{ createdCount: number; drills: StudyBuddyDrillSlot[] }> {
+  const res = await fetch('/api/study-buddy/lock-bulk', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ slots }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || 'Unable to schedule Study Buddy slots.');
+  }
+  const cached = readJson<StudyBuddyDrillSlot[]>(LS_STUDY_BUDDY_KEY, []);
+  const merged = mergeStudyBuddyDrills(data.drills as StudyBuddyDrillSlot[], cached);
+  writeJson(LS_STUDY_BUDDY_KEY, merged);
+  return { createdCount: Number(data.createdCount || 0), drills: merged };
+}
+
+export async function checkInStudyBuddyDrill(
+  slot: StudyBuddyDrillSlot
+): Promise<{ slot: StudyBuddyDrillSlot; drills: StudyBuddyDrillSlot[] }> {
+  const res = await fetch(`/api/study-buddy/${encodeURIComponent(slot.id)}/checkin`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+  });
+  const data = await res.json();
+  const cached = readJson<StudyBuddyDrillSlot[]>(LS_STUDY_BUDDY_KEY, []);
+  if (res.ok) {
+    const merged = mergeStudyBuddyDrills(data.drills as StudyBuddyDrillSlot[], cached);
+    writeJson(LS_STUDY_BUDDY_KEY, merged);
+    return { slot: data.slot as StudyBuddyDrillSlot, drills: merged };
+  }
+
+  // Serverless cold-start fallback if slot exists locally and is currently within IST live window
+  if (res.status === 404) {
+    const now = Date.now();
+    if (now >= slot.startUtcMs - 5_000 && now <= slot.drillEndUtcMs) {
+      const updatedSlot: StudyBuddyDrillSlot = {
+        ...slot,
+        checkedInUtcMs: slot.checkedInUtcMs ?? now,
+      };
+      const merged = mergeStudyBuddyDrills([updatedSlot], cached);
+      writeJson(LS_STUDY_BUDDY_KEY, merged);
+      return { slot: updatedSlot, drills: merged };
+    }
+  }
+
+  throw new Error(data.error || 'Unable to check in to Study Buddy drill.');
+}
+
+export async function completeStudyBuddyDrill(
+  slot: StudyBuddyDrillSlot,
+  payload: { scoreText: string; errorCopyNote: string }
+): Promise<{ slot: StudyBuddyDrillSlot; drills: StudyBuddyDrillSlot[] }> {
+  const res = await fetch(`/api/study-buddy/${encodeURIComponent(slot.id)}/complete`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  const cached = readJson<StudyBuddyDrillSlot[]>(LS_STUDY_BUDDY_KEY, []);
+  if (res.ok) {
+    const merged = mergeStudyBuddyDrills(data.drills as StudyBuddyDrillSlot[], cached);
+    writeJson(LS_STUDY_BUDDY_KEY, merged);
+    return { slot: data.slot as StudyBuddyDrillSlot, drills: merged };
+  }
+
+  if (res.status === 404) {
+    const now = Date.now();
+    if (
+      now >= slot.startUtcMs - 5_000 &&
+      now <= slot.reviewEndUtcMs &&
+      (now <= slot.drillEndUtcMs || Boolean(slot.checkedInUtcMs))
+    ) {
+      const updatedSlot: StudyBuddyDrillSlot = {
+        ...slot,
+        checkedInUtcMs: slot.checkedInUtcMs ?? now,
+        completedUtcMs: slot.completedUtcMs ?? now,
+        scoreText: payload.scoreText || slot.scoreText,
+        errorCopyNote: payload.errorCopyNote || slot.errorCopyNote,
+      };
+      const merged = mergeStudyBuddyDrills([updatedSlot], cached);
+      writeJson(LS_STUDY_BUDDY_KEY, merged);
+      return { slot: updatedSlot, drills: merged };
+    }
+  }
+
+  throw new Error(data.error || 'Unable to complete Study Buddy drill.');
+}
+

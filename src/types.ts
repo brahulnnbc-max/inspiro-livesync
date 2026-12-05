@@ -54,8 +54,27 @@ export interface AttendanceRecord {
   lastUpdatedUtcMs: number;
 }
 
+export interface StudyBuddyDrillSlot {
+  id: string;
+  dayLabel: string;
+  istDateYmd: string;
+  chaptersText: string;
+  subjectsText: string;
+  startUtcMs: number;
+  drillEndUtcMs: number;
+  reviewEndUtcMs: number;
+  checkedInUtcMs?: number;
+  completedUtcMs?: number;
+  scoreText?: string;
+  errorCopyNote?: string;
+  createdAtUtcMs: number;
+  locked: true;
+  immutable: true;
+}
+
 export interface ClassroomLedger {
   classes: LockedClassSession[];
   bookmarks: ClassBookmark[];
   attendance: AttendanceRecord[];
+  studyBuddyDrills?: StudyBuddyDrillSlot[];
 }

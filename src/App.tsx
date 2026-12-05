@@ -1,21 +1,42 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarClock, Lock, Moon, Plus, Sun } from 'lucide-react';
-import type { AttendanceRecord, ClassBookmark, LockedClassSession, Subject } from './types';
-import { fetchAttendance, fetchBookmarks, fetchClasses } from './lib/api';
+import type {
+  AttendanceRecord,
+  ClassBookmark,
+  LockedClassSession,
+  StudyBuddyDrillSlot,
+  Subject,
+} from './types';
 import {
+  fetchAttendance,
+  fetchBookmarks,
+  fetchClasses,
+  fetchStudyBuddyDrills,
+} from './lib/api';
+import {
+  formatHMS,
   formatIstClockHMS,
   formatIstDate,
   getClassLifecycleStatus,
   getIstDateKey,
 } from './lib/istTime';
+import { getStudyBuddyStatus } from './lib/studyBuddyData';
 import { LiveLockedPlayer } from './components/LiveLockedPlayer';
 import { ScheduleClassModal } from './components/ScheduleClassModal';
 import { TimetableView } from './components/TimetableView';
 import { AttendanceView, NotesView } from './components/NotesAndAttendanceView';
 import { MaraPlanChecklistView } from './components/MaraPlanChecklistView';
 import { RevisionSeriesView } from './components/RevisionSeriesView';
+import { StudyBuddyView } from './components/StudyBuddyView';
 
-type ActiveTab = 'CLASSROOM' | 'TIMETABLE' | 'MARA_PLAN' | 'REVISION_SERIES' | 'NOTES' | 'ATTENDANCE';
+type ActiveTab =
+  | 'CLASSROOM'
+  | 'TIMETABLE'
+  | 'MARA_PLAN'
+  | 'REVISION_SERIES'
+  | 'STUDY_BUDDY'
+  | 'NOTES'
+  | 'ATTENDANCE';
 
 const BACKDROP_IMAGE = '/src/assets/images/lecture_stage_backdrop_1796438742984.jpg';
 
@@ -32,6 +53,7 @@ export default function App() {
   const [classes, setClasses] = useState<LockedClassSession[]>([]);
   const [bookmarks, setBookmarks] = useState<ClassBookmark[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
+  const [studyBuddyDrills, setStudyBuddyDrills] = useState<StudyBuddyDrillSlot[]>([]);
   const [serverDriftMs, setServerDriftMs] = useState(0);
   const [nowUtcMs, setNowUtcMs] = useState(() => Date.now());
 
@@ -60,10 +82,11 @@ export default function App() {
   const loadAllData = useCallback(async () => {
     setLoadError(null);
     try {
-      const [clsRes, bmRes, attRes] = await Promise.all([
+      const [clsRes, bmRes, attRes, sbRes] = await Promise.all([
         fetchClasses(),
         fetchBookmarks(),
         fetchAttendance(),
+        fetchStudyBuddyDrills(),
       ]);
 
       const drift = clsRes.serverNowUtcMs - Date.now();
@@ -74,6 +97,7 @@ export default function App() {
       setClasses(clsRes.classes);
       setBookmarks(bmRes.bookmarks);
       setAttendance(attRes.attendance);
+      setStudyBuddyDrills(sbRes.drills);
 
       setSelectedClassId((prev) => {
         if (prev && clsRes.classes.some((c) => c.id === prev)) return prev;
@@ -97,6 +121,26 @@ export default function App() {
   useEffect(() => {
     loadAllData();
   }, [loadAllData]);
+
+  // Keep live countdown visible in browser tab title when a 3-hour Study Buddy drill or review gap is active
+  useEffect(() => {
+    const activeDrill = studyBuddyDrills.find((d) => {
+      const st = getStudyBuddyStatus(d, nowUtcMs);
+      return st === 'LIVE' || st === 'REVIEW_GAP';
+    });
+    if (!activeDrill) {
+      document.title = 'Inspiro LiveSync — IST Clock-Locked Live Classroom';
+      return;
+    }
+    const st = getStudyBuddyStatus(activeDrill, nowUtcMs);
+    if (st === 'LIVE') {
+      const rem = formatHMS(Math.max(0, Math.ceil((activeDrill.drillEndUtcMs - nowUtcMs) / 1000)));
+      document.title = `[LIVE ${rem}] ${activeDrill.dayLabel} Study Buddy · Inspiro LiveSync`;
+    } else {
+      const rem = formatHMS(Math.max(0, Math.ceil((activeDrill.reviewEndUtcMs - nowUtcMs) / 1000)));
+      document.title = `[REVIEW ${rem}] ${activeDrill.dayLabel} Study Buddy · Inspiro LiveSync`;
+    }
+  }, [studyBuddyDrills, nowUtcMs]);
 
   // Periodically refresh attendance while on Attendance tab
   useEffect(() => {
@@ -166,14 +210,15 @@ export default function App() {
             Inspiro LiveSync
           </a>
 
-          {/* Zone 2: 5 single-line navigation links */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium" aria-label="Primary navigation">
+          {/* Zone 2: Single-line navigation links */}
+          <nav className="hidden lg:flex items-center gap-5 text-sm font-medium" aria-label="Primary navigation">
             {(
               [
                 { id: 'CLASSROOM', label: 'Live Classroom' },
                 { id: 'TIMETABLE', label: 'Timetable' },
                 { id: 'MARA_PLAN', label: 'Mara Plan' },
                 { id: 'REVISION_SERIES', label: 'Revision Series' },
+                { id: 'STUDY_BUDDY', label: 'Study Buddy' },
                 { id: 'NOTES', label: 'Notes' },
                 { id: 'ATTENDANCE', label: 'Attendance' },
               ] as const
@@ -210,14 +255,15 @@ export default function App() {
         </div>
       </header>
 
-      {/* Mobile Tab Bar (below header on small screens only) */}
-      <div className="md:hidden border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1322] px-4 py-2 flex items-center gap-2 overflow-x-auto">
+      {/* Mobile / Tablet Tab Bar */}
+      <div className="lg:hidden border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1322] px-4 py-2 flex items-center gap-2 overflow-x-auto">
         {(
           [
             { id: 'CLASSROOM', label: 'Classroom' },
             { id: 'TIMETABLE', label: 'Timetable' },
             { id: 'MARA_PLAN', label: 'Mara Plan' },
             { id: 'REVISION_SERIES', label: 'Revision Series' },
+            { id: 'STUDY_BUDDY', label: 'Study Buddy' },
             { id: 'NOTES', label: 'Notes' },
             { id: 'ATTENDANCE', label: 'Attendance' },
           ] as const
@@ -380,6 +426,14 @@ export default function App() {
                 nowUtcMs={nowUtcMs}
                 selectedClassId={selectedClassId}
                 onSelectClass={handleSelectClassFromTimetable}
+              />
+            )}
+
+            {activeTab === 'STUDY_BUDDY' && (
+              <StudyBuddyView
+                drills={studyBuddyDrills}
+                nowUtcMs={nowUtcMs}
+                onDrillsUpdated={setStudyBuddyDrills}
               />
             )}
 

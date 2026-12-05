@@ -73,10 +73,29 @@ export interface AttendanceRecord {
   lastUpdatedUtcMs: number;
 }
 
+export interface StudyBuddyDrillRecord {
+  id: string;
+  dayLabel: string;
+  istDateYmd: string;
+  chaptersText: string;
+  subjectsText: string;
+  startUtcMs: number;
+  drillEndUtcMs: number;
+  reviewEndUtcMs: number;
+  checkedInUtcMs?: number;
+  completedUtcMs?: number;
+  scoreText?: string;
+  errorCopyNote?: string;
+  createdAtUtcMs: number;
+  locked: true;
+  immutable: true;
+}
+
 interface LedgerStore {
   classes: LockedClassRecord[];
   bookmarks: BookmarkRecord[];
   attendance: AttendanceRecord[];
+  studyBuddyDrills: StudyBuddyDrillRecord[];
 }
 
 const IS_SERVERLESS = Boolean(
@@ -144,6 +163,7 @@ function ensureStore(): LedgerStore {
         classes: buildInitialSeededClasses(),
         bookmarks: [],
         attendance: [],
+        studyBuddyDrills: [],
       };
       fs.writeFileSync(LEDGER_FILE, JSON.stringify(initial, null, 2), 'utf8');
       memoryStore = initial;
@@ -162,6 +182,7 @@ function ensureStore(): LedgerStore {
       classes: hydrated.classes,
       bookmarks: Array.isArray(parsed.bookmarks) ? parsed.bookmarks : [],
       attendance: Array.isArray(parsed.attendance) ? parsed.attendance : [],
+      studyBuddyDrills: Array.isArray(parsed.studyBuddyDrills) ? parsed.studyBuddyDrills : [],
     };
     if (hydrated.changed) {
       writeStore(store);
@@ -173,6 +194,7 @@ function ensureStore(): LedgerStore {
       classes: buildInitialSeededClasses(),
       bookmarks: [],
       attendance: [],
+      studyBuddyDrills: [],
     };
     memoryStore = fallback;
     return fallback;
@@ -544,6 +566,200 @@ export function createClassroomApiApp() {
     writeStore(store);
     res.json({ attendance: store.attendance });
   });
+
+  const SB_DRILL_MS = 3 * 60 * 60 * 1000;
+  const SB_REVIEW_MS = 30 * 60 * 1000;
+
+  app.get('/api/study-buddy', (_req: Request, res: Response) => {
+    const store = ensureStore();
+    const drills = [...(store.studyBuddyDrills || [])].sort(
+      (a, b) => a.startUtcMs - b.startUtcMs
+    );
+    res.json({ drills, serverNowUtcMs: Date.now() });
+  });
+
+  app.post('/api/study-buddy/lock-day', (req: Request, res: Response) => {
+    const body = req.body as Record<string, unknown>;
+    if (!body || typeof body !== 'object') {
+      res.status(400).json({ error: 'Invalid request body.' });
+      return;
+    }
+    const dayLabel = typeof body.dayLabel === 'string' ? body.dayLabel.trim().slice(0, 16) : '';
+    const istDateYmd = typeof body.istDateYmd === 'string' ? body.istDateYmd.trim().slice(0, 12) : '';
+    const chaptersText = typeof body.chaptersText === 'string' ? body.chaptersText.trim().slice(0, 220) : '';
+    const subjectsText = typeof body.subjectsText === 'string' ? body.subjectsText.trim().slice(0, 100) : '';
+    const startUtcMs = Number(body.startUtcMs);
+
+    if (!dayLabel || !istDateYmd || !chaptersText || !Number.isFinite(startUtcMs) || startUtcMs <= 0) {
+      res.status(400).json({ error: 'Day, IST date, chapters, and valid IST start time are required.' });
+      return;
+    }
+
+    const now = Date.now();
+    if (startUtcMs < now - 120_000) {
+      res.status(400).json({ error: 'Study Buddy slot start time cannot be in the past (IST).' });
+      return;
+    }
+
+    const store = ensureStore();
+    if (!Array.isArray(store.studyBuddyDrills)) store.studyBuddyDrills = [];
+
+    const existing = store.studyBuddyDrills.find((d) => d.dayLabel === dayLabel);
+    if (existing) {
+      res.status(409).json({
+        error: `${dayLabel} already has a locked 3-hour Study Buddy slot and cannot be changed.`,
+        locked: true,
+      });
+      return;
+    }
+
+    const drillEndUtcMs = startUtcMs + SB_DRILL_MS;
+    const slot: StudyBuddyDrillRecord = {
+      id: `sb-${dayLabel.toLowerCase()}`,
+      dayLabel,
+      istDateYmd,
+      chaptersText,
+      subjectsText: subjectsText || 'JEE Mixed',
+      startUtcMs,
+      drillEndUtcMs,
+      reviewEndUtcMs: drillEndUtcMs + SB_REVIEW_MS,
+      createdAtUtcMs: now,
+      locked: true,
+      immutable: true,
+    };
+
+    store.studyBuddyDrills.push(slot);
+    writeStore(store);
+
+    res.status(201).json({ slot, drills: [...store.studyBuddyDrills].sort((a, b) => a.startUtcMs - b.startUtcMs) });
+  });
+
+  app.post('/api/study-buddy/lock-bulk', (req: Request, res: Response) => {
+    const body = req.body as Record<string, unknown>;
+    const rawSlots = Array.isArray(body?.slots) ? body.slots : [];
+    if (rawSlots.length === 0 || rawSlots.length > 50) {
+      res.status(400).json({ error: 'Provide between 1 and 50 slots to schedule.' });
+      return;
+    }
+
+    const now = Date.now();
+    const store = ensureStore();
+    if (!Array.isArray(store.studyBuddyDrills)) store.studyBuddyDrills = [];
+    const existingDays = new Set(store.studyBuddyDrills.map((d) => d.dayLabel));
+
+    let createdCount = 0;
+    for (const item of rawSlots) {
+      if (!item || typeof item !== 'object') continue;
+      const rec = item as Record<string, unknown>;
+      const dayLabel = typeof rec.dayLabel === 'string' ? rec.dayLabel.trim().slice(0, 16) : '';
+      const istDateYmd = typeof rec.istDateYmd === 'string' ? rec.istDateYmd.trim().slice(0, 12) : '';
+      const chaptersText = typeof rec.chaptersText === 'string' ? rec.chaptersText.trim().slice(0, 220) : '';
+      const subjectsText = typeof rec.subjectsText === 'string' ? rec.subjectsText.trim().slice(0, 100) : '';
+      const startUtcMs = Number(rec.startUtcMs);
+
+      if (!dayLabel || !istDateYmd || !chaptersText || !Number.isFinite(startUtcMs)) continue;
+      if (existingDays.has(dayLabel)) continue;
+      if (startUtcMs < now - 120_000) continue;
+
+      const drillEndUtcMs = startUtcMs + SB_DRILL_MS;
+      store.studyBuddyDrills.push({
+        id: `sb-${dayLabel.toLowerCase()}`,
+        dayLabel,
+        istDateYmd,
+        chaptersText,
+        subjectsText: subjectsText || 'JEE Mixed',
+        startUtcMs,
+        drillEndUtcMs,
+        reviewEndUtcMs: drillEndUtcMs + SB_REVIEW_MS,
+        createdAtUtcMs: now,
+        locked: true,
+        immutable: true,
+      });
+      existingDays.add(dayLabel);
+      createdCount += 1;
+    }
+
+    writeStore(store);
+    res.status(201).json({
+      createdCount,
+      drills: [...store.studyBuddyDrills].sort((a, b) => a.startUtcMs - b.startUtcMs),
+    });
+  });
+
+  app.post('/api/study-buddy/:id/checkin', (req: Request, res: Response) => {
+    const { id } = req.params;
+    const store = ensureStore();
+    const slot = (store.studyBuddyDrills || []).find((d) => d.id === id);
+    if (!slot) {
+      res.status(404).json({ error: 'Study Buddy slot not found.' });
+      return;
+    }
+
+    const now = Date.now();
+    if (now < slot.startUtcMs - 5_000) {
+      res.status(403).json({ error: 'This 3-hour Study Buddy slot has not opened in IST yet.' });
+      return;
+    }
+    if (now > slot.drillEndUtcMs) {
+      res.status(403).json({
+        error: 'The 3-hour Study Buddy IST slot has ended. Unattended slots are permanently marked Missed.',
+      });
+      return;
+    }
+
+    if (!slot.checkedInUtcMs) {
+      slot.checkedInUtcMs = now;
+      writeStore(store);
+    }
+
+    res.json({ slot, drills: [...store.studyBuddyDrills].sort((a, b) => a.startUtcMs - b.startUtcMs) });
+  });
+
+  app.post('/api/study-buddy/:id/complete', (req: Request, res: Response) => {
+    const { id } = req.params;
+    const body = req.body as Record<string, unknown>;
+    const scoreText = typeof body?.scoreText === 'string' ? body.scoreText.trim().slice(0, 80) : '';
+    const errorCopyNote =
+      typeof body?.errorCopyNote === 'string' ? body.errorCopyNote.trim().slice(0, 500) : '';
+
+    const store = ensureStore();
+    const slot = (store.studyBuddyDrills || []).find((d) => d.id === id);
+    if (!slot) {
+      res.status(404).json({ error: 'Study Buddy slot not found.' });
+      return;
+    }
+
+    const now = Date.now();
+    if (now < slot.startUtcMs - 5_000) {
+      res.status(403).json({ error: 'Cannot submit before the IST slot opens.' });
+      return;
+    }
+    if (now > slot.reviewEndUtcMs) {
+      res.status(403).json({
+        error: 'The 3-hour drill and 30-min review window have closed. Missed slots cannot be edited.',
+      });
+      return;
+    }
+    if (now > slot.drillEndUtcMs && !slot.checkedInUtcMs) {
+      res.status(403).json({
+        error: 'You missed checking in during the 3-hour live IST slot.',
+      });
+      return;
+    }
+
+    slot.checkedInUtcMs = slot.checkedInUtcMs ?? now;
+    slot.completedUtcMs = slot.completedUtcMs ?? now;
+    if (scoreText) slot.scoreText = scoreText;
+    if (errorCopyNote) slot.errorCopyNote = errorCopyNote;
+
+    writeStore(store);
+    res.json({ slot, drills: [...store.studyBuddyDrills].sort((a, b) => a.startUtcMs - b.startUtcMs) });
+  });
+
+  app.delete('/api/study-buddy', rejectImmutableMutation);
+  app.delete('/api/study-buddy/:id', rejectImmutableMutation);
+  app.put('/api/study-buddy/:id', rejectImmutableMutation);
+  app.patch('/api/study-buddy/:id', rejectImmutableMutation);
 
   app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
     console.error('Server error:', err.message);

@@ -1,0 +1,503 @@
+import crypto from 'crypto';
+import express from 'express';
+import type { NextFunction, Request, Response } from 'express';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { buildMaraLockedClasses } from './src/lib/maraScheduleSeed.ts';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const MAX_DURATION_MINUTES = 720; // 12 hours strict ceiling
+const MAX_DURATION_SECONDS = 43200; // 12 hours in seconds
+const MIN_DURATION_MINUTES = 1;
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+const ALLOWED_SUBJECTS = new Set([
+  'Physics',
+  'Chemistry',
+  'Mathematics',
+  'Biology',
+  'General',
+]);
+
+export interface LockedClassRecord {
+  id: string;
+  title: string;
+  subject: 'Physics' | 'Chemistry' | 'Mathematics' | 'Biology' | 'General';
+  instructor: string;
+  chapter: string;
+  dayLabel?: string;
+  slotLabel?: string;
+  youtubeId: string;
+  youtubeUrl: string;
+  startUtcMs: number;
+  durationMinutes: number;
+  durationSeconds?: number;
+  endUtcMs: number;
+  createdAtUtcMs: number;
+  locked: true;
+  immutable: true;
+  needsExactDurationSync?: boolean;
+}
+
+export interface BookmarkRecord {
+  id: string;
+  classId: string;
+  classTitle: string;
+  subject: 'Physics' | 'Chemistry' | 'Mathematics' | 'Biology' | 'General';
+  offsetSeconds: number;
+  note: string;
+  createdAtUtcMs: number;
+}
+
+export interface AttendanceRecord {
+  id: string;
+  classId: string;
+  subject: 'Physics' | 'Chemistry' | 'Mathematics' | 'Biology' | 'General';
+  istDateKey: string;
+  watchedSeconds: number;
+  lastUpdatedUtcMs: number;
+}
+
+interface LedgerStore {
+  classes: LockedClassRecord[];
+  bookmarks: BookmarkRecord[];
+  attendance: AttendanceRecord[];
+}
+
+const IS_SERVERLESS = Boolean(
+  process.env.VERCEL ||
+    process.env.VERCEL_ENV ||
+    process.env.AWS_LAMBDA_FUNCTION_NAME
+);
+
+const DATA_DIR = IS_SERVERLESS ? '/tmp' : path.resolve(__dirname, 'data');
+const LEDGER_FILE = path.resolve(
+  DATA_DIR,
+  IS_SERVERLESS ? 'inspiro-livesync-ledger.json' : 'classroom-ledger.json'
+);
+
+if (!LEDGER_FILE.startsWith(DATA_DIR + path.sep)) {
+  throw new Error('Invalid ledger storage path configuration');
+}
+
+let memoryStore: LedgerStore | null = null;
+
+function ensureStore(): LedgerStore {
+  if (memoryStore && memoryStore.classes.length > 0) {
+    return memoryStore;
+  }
+
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    if (!fs.existsSync(LEDGER_FILE)) {
+      const initial: LedgerStore = {
+        classes: buildMaraLockedClasses(),
+        bookmarks: [],
+        attendance: [],
+      };
+      fs.writeFileSync(LEDGER_FILE, JSON.stringify(initial, null, 2), 'utf8');
+      memoryStore = initial;
+      return initial;
+    }
+
+    const raw = fs.readFileSync(LEDGER_FILE, 'utf8');
+    const parsed = JSON.parse(raw) as Partial<LedgerStore>;
+    const classes = Array.isArray(parsed.classes) ? parsed.classes : [];
+    const store: LedgerStore = {
+      classes: classes.length > 0 ? classes : buildMaraLockedClasses(),
+      bookmarks: Array.isArray(parsed.bookmarks) ? parsed.bookmarks : [],
+      attendance: Array.isArray(parsed.attendance) ? parsed.attendance : [],
+    };
+    if (classes.length === 0) {
+      writeStore(store);
+    }
+    memoryStore = store;
+    return store;
+  } catch {
+    const fallback: LedgerStore = {
+      classes: buildMaraLockedClasses(),
+      bookmarks: [],
+      attendance: [],
+    };
+    memoryStore = fallback;
+    return fallback;
+  }
+}
+
+function writeStore(store: LedgerStore): void {
+  memoryStore = store;
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    const tmpFile = path.resolve(
+      DATA_DIR,
+      `classroom-ledger.${process.pid}.${Date.now()}.tmp`
+    );
+    if (!tmpFile.startsWith(DATA_DIR + path.sep)) {
+      throw new Error('Invalid temp file path');
+    }
+    fs.writeFileSync(tmpFile, JSON.stringify(store, null, 2), 'utf8');
+    fs.renameSync(tmpFile, LEDGER_FILE);
+  } catch {
+    // Keep memoryStore authoritative if filesystem is unavailable
+  }
+}
+
+function extractYouTubeId(input: string): string | null {
+  const trimmed = input.trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(trimmed)) {
+    return trimmed;
+  }
+  try {
+    const url = new URL(trimmed);
+    const host = url.hostname.replace(/^www\./, '').toLowerCase();
+    if (host === 'youtu.be') {
+      const seg = url.pathname.split('/').filter(Boolean)[0];
+      return seg && /^[A-Za-z0-9_-]{11}$/.test(seg) ? seg : null;
+    }
+    if (
+      host === 'youtube.com' ||
+      host === 'm.youtube.com' ||
+      host === 'music.youtube.com' ||
+      host === 'youtube-nocookie.com'
+    ) {
+      const vParam = url.searchParams.get('v');
+      if (vParam && /^[A-Za-z0-9_-]{11}$/.test(vParam)) {
+        return vParam;
+      }
+      const parts = url.pathname.split('/').filter(Boolean);
+      if (parts.length >= 2 && ['live', 'embed', 'shorts', 'v'].includes(parts[0])) {
+        const candidate = parts[1];
+        return /^[A-Za-z0-9_-]{11}$/.test(candidate) ? candidate : null;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function getIstDateKey(utcMs: number): string {
+  const ist = new Date(utcMs + IST_OFFSET_MS);
+  const y = ist.getUTCFullYear();
+  const m = String(ist.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(ist.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function createClassroomApiApp() {
+  ensureStore();
+  const app = express();
+  app.use(express.json({ limit: '64kb' }));
+
+  app.get('/api/health', (_req: Request, res: Response) => {
+    res.json({ ok: true, serverNowUtcMs: Date.now() });
+  });
+
+  app.get('/api/time', (_req: Request, res: Response) => {
+    res.json({
+      serverNowUtcMs: Date.now(),
+      timezone: 'Asia/Kolkata',
+      utcOffsetMinutes: 330,
+    });
+  });
+
+  app.get('/api/classes', (_req: Request, res: Response) => {
+    const store = ensureStore();
+    const sorted = [...store.classes].sort((a, b) => a.startUtcMs - b.startUtcMs);
+    res.json({
+      classes: sorted,
+      serverNowUtcMs: Date.now(),
+      maxDurationMinutes: MAX_DURATION_MINUTES,
+    });
+  });
+
+  app.post('/api/classes', (req: Request, res: Response) => {
+    const body = req.body as Record<string, unknown>;
+    if (!body || typeof body !== 'object') {
+      res.status(400).json({ error: 'Invalid request body.' });
+      return;
+    }
+
+    const rawTitle = typeof body.title === 'string' ? body.title.trim() : '';
+    if (!rawTitle || rawTitle.length > 160) {
+      res.status(400).json({ error: 'Class title is required (max 160 characters).' });
+      return;
+    }
+
+    const rawSubject = typeof body.subject === 'string' ? body.subject.trim() : '';
+    if (!ALLOWED_SUBJECTS.has(rawSubject)) {
+      res.status(400).json({ error: 'Invalid subject selected.' });
+      return;
+    }
+    const subject = rawSubject as LockedClassRecord['subject'];
+
+    const rawInstructor =
+      typeof body.instructor === 'string' && body.instructor.trim()
+        ? body.instructor.trim().slice(0, 80)
+        : 'Live Faculty';
+
+    const rawChapter =
+      typeof body.chapter === 'string' ? body.chapter.trim().slice(0, 160) : '';
+
+    const rawYoutube = typeof body.youtubeUrl === 'string' ? body.youtubeUrl.trim() : '';
+    const youtubeId = extractYouTubeId(rawYoutube);
+    if (!youtubeId) {
+      res.status(400).json({ error: 'Enter a valid YouTube lecture URL or 11-character video ID.' });
+      return;
+    }
+
+    const startUtcMs = Number(body.startUtcMs);
+    if (!Number.isFinite(startUtcMs) || startUtcMs <= 0) {
+      res.status(400).json({ error: 'Invalid IST start time.' });
+      return;
+    }
+
+    const now = Date.now();
+    if (startUtcMs < now - 120_000) {
+      res.status(400).json({ error: 'Scheduled start time cannot be more than 2 minutes in the past (IST).' });
+      return;
+    }
+
+    const durationMinutes = Math.round(Number(body.durationMinutes));
+    if (
+      !Number.isFinite(durationMinutes) ||
+      durationMinutes < MIN_DURATION_MINUTES ||
+      durationMinutes > MAX_DURATION_MINUTES
+    ) {
+      res.status(400).json({
+        error: `Class duration must be between ${MIN_DURATION_MINUTES} minute and 12 hours (${MAX_DURATION_MINUTES} minutes).`,
+      });
+      return;
+    }
+
+    const durationSeconds =
+      typeof body.durationSeconds === 'number' && Number.isFinite(body.durationSeconds)
+        ? Math.min(MAX_DURATION_SECONDS, Math.max(60, Math.round(body.durationSeconds)))
+        : durationMinutes * 60;
+
+    const store = ensureStore();
+
+    const duplicate = store.classes.find(
+      (c) =>
+        c.youtubeId === youtubeId &&
+        Math.abs(c.startUtcMs - startUtcMs) < 60_000
+    );
+    if (duplicate) {
+      res.status(409).json({
+        error: 'This lecture is already scheduled and locked at this IST time.',
+      });
+      return;
+    }
+
+    const newClass: LockedClassRecord = {
+      id: crypto.randomUUID(),
+      title: rawTitle,
+      subject,
+      instructor: rawInstructor,
+      chapter: rawChapter,
+      youtubeId,
+      youtubeUrl: `https://www.youtube.com/watch?v=${youtubeId}`,
+      startUtcMs,
+      durationMinutes,
+      durationSeconds,
+      endUtcMs: startUtcMs + durationSeconds * 1000,
+      createdAtUtcMs: now,
+      locked: true,
+      immutable: true,
+    };
+
+    store.classes.push(newClass);
+    writeStore(store);
+
+    res.status(201).json({ classItem: newClass, serverNowUtcMs: Date.now() });
+  });
+
+  app.post('/api/classes/:id/sync-duration', (req: Request, res: Response) => {
+    const { id } = req.params;
+    const body = req.body as Record<string, unknown>;
+    const rawDurationSeconds = Math.round(Number(body?.durationSeconds));
+
+    if (
+      !Number.isFinite(rawDurationSeconds) ||
+      rawDurationSeconds < 60 ||
+      rawDurationSeconds > MAX_DURATION_SECONDS
+    ) {
+      res.status(400).json({ error: 'Invalid YouTube duration seconds.' });
+      return;
+    }
+
+    const store = ensureStore();
+    const cls = store.classes.find((c) => c.id === id);
+    if (!cls) {
+      res.status(404).json({ error: 'Class not found.' });
+      return;
+    }
+
+    if (!cls.needsExactDurationSync) {
+      res.status(403).json({
+        error: 'This class already has a locked duration and cannot be modified.',
+        locked: true,
+      });
+      return;
+    }
+
+    const oldEndUtcMs = cls.endUtcMs;
+    const newEndUtcMs = cls.startUtcMs + rawDurationSeconds * 1000;
+    const deltaMs = newEndUtcMs - oldEndUtcMs;
+
+    cls.durationSeconds = rawDurationSeconds;
+    cls.durationMinutes = Math.max(1, Math.round(rawDurationSeconds / 60));
+    cls.endUtcMs = newEndUtcMs;
+    cls.needsExactDurationSync = false;
+
+    if (cls.dayLabel && deltaMs !== 0) {
+      for (const other of store.classes) {
+        if (other.dayLabel === cls.dayLabel && other.startUtcMs > cls.startUtcMs) {
+          other.startUtcMs += deltaMs;
+          other.endUtcMs += deltaMs;
+        }
+      }
+    }
+
+    writeStore(store);
+    const sorted = [...store.classes].sort((a, b) => a.startUtcMs - b.startUtcMs);
+    res.json({ classes: sorted });
+  });
+
+  const rejectImmutableMutation = (_req: Request, res: Response) => {
+    res.status(403).json({
+      error: 'Scheduled classes are permanently locked in IST and cannot be edited, rescheduled, or deleted.',
+      locked: true,
+    });
+  };
+
+  app.delete('/api/classes', rejectImmutableMutation);
+  app.delete('/api/classes/:id', rejectImmutableMutation);
+  app.put('/api/classes/:id', rejectImmutableMutation);
+  app.patch('/api/classes/:id', rejectImmutableMutation);
+  app.post('/api/classes/clear', rejectImmutableMutation);
+  app.post('/api/classes/reset', rejectImmutableMutation);
+
+  app.get('/api/bookmarks', (_req: Request, res: Response) => {
+    const store = ensureStore();
+    const sorted = [...store.bookmarks].sort((a, b) => b.createdAtUtcMs - a.createdAtUtcMs);
+    res.json({ bookmarks: sorted });
+  });
+
+  app.post('/api/bookmarks', (req: Request, res: Response) => {
+    const body = req.body as Record<string, unknown>;
+    if (!body || typeof body !== 'object') {
+      res.status(400).json({ error: 'Invalid request body.' });
+      return;
+    }
+
+    const classId = typeof body.classId === 'string' ? body.classId.trim() : '';
+    const note = typeof body.note === 'string' ? body.note.trim().slice(0, 300) : '';
+    const offsetSeconds = Math.max(0, Math.floor(Number(body.offsetSeconds)));
+
+    if (!classId || !note || !Number.isFinite(offsetSeconds)) {
+      res.status(400).json({ error: 'Class ID, timestamp offset, and note text are required.' });
+      return;
+    }
+
+    const store = ensureStore();
+    const cls = store.classes.find((c) => c.id === classId);
+    if (!cls) {
+      res.status(404).json({ error: 'Scheduled class not found.' });
+      return;
+    }
+
+    const maxOffset = cls.durationSeconds ?? cls.durationMinutes * 60;
+    const clampedOffset = Math.min(offsetSeconds, maxOffset);
+
+    const bookmark: BookmarkRecord = {
+      id: crypto.randomUUID(),
+      classId: cls.id,
+      classTitle: cls.title,
+      subject: cls.subject,
+      offsetSeconds: clampedOffset,
+      note,
+      createdAtUtcMs: Date.now(),
+    };
+
+    store.bookmarks.push(bookmark);
+    writeStore(store);
+
+    res.status(201).json({ bookmark });
+  });
+
+  app.get('/api/attendance', (_req: Request, res: Response) => {
+    const store = ensureStore();
+    res.json({
+      attendance: store.attendance,
+      serverNowUtcMs: Date.now(),
+      todayIstDateKey: getIstDateKey(Date.now()),
+    });
+  });
+
+  app.post('/api/attendance/ping', (req: Request, res: Response) => {
+    const body = req.body as Record<string, unknown>;
+    if (!body || typeof body !== 'object') {
+      res.status(400).json({ error: 'Invalid request body.' });
+      return;
+    }
+
+    const classId = typeof body.classId === 'string' ? body.classId.trim() : '';
+    const deltaSeconds = Math.floor(Number(body.deltaSeconds));
+
+    if (!classId || !Number.isFinite(deltaSeconds) || deltaSeconds <= 0 || deltaSeconds > 120) {
+      res.status(400).json({ error: 'Invalid attendance ping payload.' });
+      return;
+    }
+
+    const store = ensureStore();
+    const cls = store.classes.find((c) => c.id === classId);
+    if (!cls) {
+      res.status(404).json({ error: 'Scheduled class not found.' });
+      return;
+    }
+
+    const now = Date.now();
+    if (now < cls.startUtcMs - 5_000 || now > cls.endUtcMs + 30_000) {
+      res.status(400).json({ error: 'Attendance can only be logged while the class is live in IST.' });
+      return;
+    }
+
+    const istDateKey = getIstDateKey(now);
+    const existing = store.attendance.find(
+      (a) => a.classId === cls.id && a.istDateKey === istDateKey
+    );
+
+    const maxClassSeconds = cls.durationSeconds ?? cls.durationMinutes * 60;
+    if (existing) {
+      existing.watchedSeconds = Math.min(maxClassSeconds, existing.watchedSeconds + deltaSeconds);
+      existing.lastUpdatedUtcMs = now;
+    } else {
+      store.attendance.push({
+        id: crypto.randomUUID(),
+        classId: cls.id,
+        subject: cls.subject,
+        istDateKey,
+        watchedSeconds: Math.min(maxClassSeconds, deltaSeconds),
+        lastUpdatedUtcMs: now,
+      });
+    }
+
+    writeStore(store);
+    res.json({ attendance: store.attendance });
+  });
+
+  app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+    console.error('Server error:', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  });
+
+  return app;
+}

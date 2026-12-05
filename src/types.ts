@@ -1,0 +1,48 @@
+export type Subject = 'Physics' | 'Chemistry' | 'Mathematics' | 'Biology' | 'General';
+
+export type ClassLifecycleStatus = 'UPCOMING' | 'LIVE' | 'ENDED';
+
+export interface LockedClassSession {
+  id: string;
+  title: string;
+  subject: Subject;
+  instructor: string;
+  chapter: string;
+  dayLabel?: string;
+  slotLabel?: string;
+  youtubeId: string;
+  youtubeUrl: string;
+  startUtcMs: number;
+  durationMinutes: number; // Strictly 1 to 720 (up to 12 hours)
+  durationSeconds?: number; // Exact video length in seconds (up to 43200s)
+  endUtcMs: number;
+  createdAtUtcMs: number;
+  locked: true;
+  immutable: true;
+  needsExactDurationSync?: boolean;
+}
+
+export interface ClassBookmark {
+  id: string;
+  classId: string;
+  classTitle: string;
+  subject: Subject;
+  offsetSeconds: number;
+  note: string;
+  createdAtUtcMs: number;
+}
+
+export interface AttendanceRecord {
+  id: string;
+  classId: string;
+  subject: Subject;
+  istDateKey: string; // YYYY-MM-DD in Asia/Kolkata
+  watchedSeconds: number;
+  lastUpdatedUtcMs: number;
+}
+
+export interface ClassroomLedger {
+  classes: LockedClassSession[];
+  bookmarks: ClassBookmark[];
+  attendance: AttendanceRecord[];
+}

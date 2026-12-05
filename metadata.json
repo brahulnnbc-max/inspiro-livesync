@@ -1,0 +1,6 @@
+{
+  "name": "Inspiro LiveSync",
+  "description": "IST clock-locked live classroom scheduler supporting strictly immutable sessions up to 12 hours with non-skippable playback.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

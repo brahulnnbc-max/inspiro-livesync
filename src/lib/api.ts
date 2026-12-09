@@ -97,7 +97,7 @@ export async function fetchClasses(): Promise<{
   classes: LockedClassSession[];
   serverNowUtcMs: number;
 }> {
-  const res = await fetch('/api/classes', { cache: 'no-store' });
+  const res = await fetch(`/api/classes?_cb=${Date.now()}`, { cache: 'no-store' });
   if (!res.ok) {
     throw new Error('Failed to load scheduled classes.');
   }

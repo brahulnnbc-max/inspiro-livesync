@@ -7,6 +7,7 @@ import {
   formatIstClockHMS,
   formatIstDateTimeHMS,
   getClassLifecycleStatus,
+  getIstDateKey,
 } from '../lib/istTime';
 
 interface TimetableViewProps {
@@ -37,6 +38,24 @@ const SUBJECT_OPTIONS: SubjectFilter[] = [
   'General',
 ];
 
+const GAP_DAYS: ReadonlyArray<{
+  dayLabel: string;
+  istDateYmd: string;
+  title: string;
+}> = [
+  { dayLabel: 'GAP 1', istDateYmd: '2026-12-12', title: 'GAP 1 · Solo Re-solve Day (N5–N7 ★ PYQs + Error Copy + Org Recall)' },
+  { dayLabel: 'GAP 2', istDateYmd: '2026-12-15', title: 'GAP 2 · Solo Re-solve Day (N8–N9 ★ PYQs + Error Copy + Org Recall)' },
+  { dayLabel: 'GAP 3', istDateYmd: '2026-12-18', title: 'GAP 3 · Solo Re-solve Day (N10–N11 ★ PYQs + Error Copy + Org Recall)' },
+  { dayLabel: 'GAP 4', istDateYmd: '2026-12-21', title: 'GAP 4 · Solo Re-solve Day (N12–N13 ★ PYQs + Error Copy + Org Recall)' },
+  { dayLabel: 'GAP 5', istDateYmd: '2026-12-24', title: 'GAP 5 · Solo Re-solve Day (N14–N15 ★ PYQs + Error Copy + Org Recall)' },
+  { dayLabel: 'GAP 6', istDateYmd: '2026-12-27', title: 'GAP 6 · Solo Re-solve Day (N16–N17 P1 Wrap-up ★ PYQs + Org Recall)' },
+  { dayLabel: 'GAP 7', istDateYmd: '2026-12-30', title: 'GAP 7 · Solo Re-solve Day (N18–N19 ★ PYQs + Error Copy + Org Recall)' },
+  { dayLabel: 'GAP 8', istDateYmd: '2027-01-02', title: 'GAP 8 · Solo Re-solve Day (N20–N21 ★ PYQs + Error Copy + Org Recall)' },
+  { dayLabel: 'GAP 9', istDateYmd: '2027-01-05', title: 'GAP 9 · Solo Re-solve Day (N22–N23 ★ PYQs + Error Copy + Org Recall)' },
+  { dayLabel: 'GAP 10', istDateYmd: '2027-01-08', title: 'GAP 10 · Solo Re-solve Day (N24–N25 ★ PYQs + Error Copy + Org Recall)' },
+  { dayLabel: 'GAP 11', istDateYmd: '2027-01-11', title: 'GAP 11 · Final Solo Re-solve Day (N26–N27 ★ PYQs + Error Copy)' },
+];
+
 export const TimetableView: React.FC<TimetableViewProps> = ({
   classes,
   nowUtcMs,
@@ -60,15 +79,43 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
     });
   }, [classes, nowUtcMs, statusFilter, subjectFilter, trackFilter]);
 
+  const timelineItems = useMemo(() => {
+    type Item =
+      | { kind: 'CLASS'; cls: LockedClassSession }
+      | { kind: 'GAP'; dayLabel: string; istDateYmd: string; title: string; startUtcMs: number };
+
+    const items: Item[] = filtered.map((cls) => ({ kind: 'CLASS', cls }));
+
+    if (
+      (statusFilter === 'ALL' || statusFilter === 'UPCOMING') &&
+      subjectFilter === 'ALL' &&
+      trackFilter === 'ALL'
+    ) {
+      const todayKey = getIstDateKey(nowUtcMs);
+      for (const g of GAP_DAYS) {
+        if (statusFilter === 'UPCOMING' && g.istDateYmd < todayKey) continue;
+        const [y, m, d] = g.istDateYmd.split('-').map(Number);
+        const startUtcMs = Date.UTC(y, m - 1, d, 6, 0, 0) - 5.5 * 60 * 60 * 1000;
+        items.push({ kind: 'GAP', ...g, startUtcMs });
+      }
+      items.sort((a, b) => {
+        const ta = a.kind === 'CLASS' ? a.cls.startUtcMs : a.startUtcMs;
+        const tb = b.kind === 'CLASS' ? b.cls.startUtcMs : b.startUtcMs;
+        return ta - tb;
+      });
+    }
+    return items;
+  }, [filtered, statusFilter, subjectFilter, trackFilter, nowUtcMs]);
+
   return (
     <section className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-            Locked IST Timetable
+            Locked IST Timetable · 2-On / 1-Gap Plan
           </h2>
           <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-            Daily locked IST breaks: 2:00–2:15 PM IST (15m after 4h sitting; today 1:35–2:05 PM), 5:15–6:00 PM IST (45m), and 7:15–7:30 PM IST Lunch (15m) — live streams pause and resume automatically.
+            Daily locked IST breaks: 2:00–2:15 PM IST (15m after 4h sitting), 5:15–6:00 PM IST (45m), and 7:15–7:30 PM IST Lunch (15m) — 1 solo re-solve gap day after every 2 marathon days (ends 10 Jan 2027).
           </p>
         </div>
 
@@ -116,7 +163,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
         </div>
       </div>
 
-      {filtered.length === 0 ? (
+      {timelineItems.length === 0 ? (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-10 text-center space-y-3">
           <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
             No scheduled classes match the active filter.
@@ -137,7 +184,37 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
         </div>
       ) : (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] divide-y divide-slate-200 dark:divide-slate-800">
-          {filtered.map((cls) => {
+          {timelineItems.map((item) => {
+            if (item.kind === 'GAP') {
+              return (
+                <div
+                  key={item.dayLabel}
+                  className="p-5 bg-amber-500/5 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+                      <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300 font-mono font-semibold">
+                        {item.dayLabel}
+                      </span>
+                      <span className="font-mono text-slate-600 dark:text-slate-300">
+                        {item.istDateYmd}
+                      </span>
+                      <span className="text-slate-400" aria-hidden="true">·</span>
+                      <span className="font-medium text-amber-700 dark:text-amber-300">
+                        No New Live Lectures
+                      </span>
+                    </div>
+                    <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                      {item.title}
+                    </h3>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-semibold whitespace-nowrap shrink-0">
+                    Self-Study Gap Day
+                  </span>
+                </div>
+              );
+            }
+            const cls = item.cls;
             const st = getClassLifecycleStatus(cls, nowUtcMs);
             const untilStartSec =
               st === 'UPCOMING' ? Math.max(0, Math.ceil((cls.startUtcMs - nowUtcMs) / 1000)) : 0;

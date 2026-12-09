@@ -113,7 +113,7 @@ export const RevisionSeriesView: React.FC<RevisionSeriesViewProps> = ({
         <div className="space-y-1.5">
           <div className="inline-flex items-center gap-2 text-xs font-semibold text-sky-600 dark:text-sky-400">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Pre-Marathon Morning Revision Series · N2 (06 Dec) to N27 (31 Dec)</span>
+            <span>Pre-Marathon Morning Revision Series · N2 (06 Dec) to N27 (10 Jan · 2-On / 1-Gap)</span>
           </div>
           <h2 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Revision Series Schedule (06:00 AM IST)
@@ -162,7 +162,7 @@ export const RevisionSeriesView: React.FC<RevisionSeriesViewProps> = ({
             06:00 AM IST
           </p>
           <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-            Starts tomorrow (N2 · 06 Dec)
+            N2 (06 Dec) – N27 (10 Jan · 2-On / 1-Gap)
           </p>
         </div>
 
@@ -210,11 +210,39 @@ export const RevisionSeriesView: React.FC<RevisionSeriesViewProps> = ({
         </div>
       ) : (
         <div className="space-y-4">
-          {groupedByDay.map((group) => (
-            <div
-              key={`${group.dayLabel}-${group.dateKey}`}
-              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] overflow-hidden"
-            >
+          {groupedByDay.map((group, idx) => {
+            const prevGroup = idx > 0 ? groupedByDay[idx - 1] : null;
+            const prevDayMs = prevGroup ? Date.parse(`${prevGroup.dateKey}T00:00:00Z`) : null;
+            const curDayMs = Date.parse(`${group.dateKey}T00:00:00Z`);
+            const showGapBefore =
+              prevDayMs !== null &&
+              Number.isFinite(prevDayMs) &&
+              Number.isFinite(curDayMs) &&
+              Math.round((curDayMs - prevDayMs) / (24 * 60 * 60 * 1000)) === 2 &&
+              group.dayLabel !== 'N12';
+
+            const gapDateStr =
+              showGapBefore && prevDayMs !== null
+                ? new Date(prevDayMs + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+                : null;
+
+            return (
+              <React.Fragment key={`${group.dayLabel}-${group.dateKey}`}>
+                {gapDateStr && (
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 font-semibold text-amber-700 dark:text-amber-300">
+                      <span className="px-2 py-0.5 rounded bg-amber-500/20 font-mono">GAP DAY</span>
+                      <span className="font-mono">{gapDateStr}</span>
+                      <span>· Solo Re-solve Day (Re-solve ★ PYQs alone + Error Copy + Organic/Inorganic recall)</span>
+                    </div>
+                    <span className="text-[11px] font-mono text-amber-700/80 dark:text-amber-300/80">
+                      No Live Marathon
+                    </span>
+                  </div>
+                )}
+                <div
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] overflow-hidden"
+                >
               <div className="px-5 py-3 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2.5 text-xs">
                   <span className="px-2 py-0.5 rounded bg-sky-600 text-white font-mono font-semibold">
@@ -347,8 +375,10 @@ export const RevisionSeriesView: React.FC<RevisionSeriesViewProps> = ({
                   );
                 })}
               </div>
-            </div>
-          ))}
+                </div>
+              </React.Fragment>
+            );
+          })}
         </div>
       )}
     </section>

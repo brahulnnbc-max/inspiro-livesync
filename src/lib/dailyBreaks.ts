@@ -1,7 +1,7 @@
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export type DailyBreakId = 'EVENING_BREAK' | 'LUNCH_BREAK';
+export type DailyBreakId = 'MIDDAY_BREAK' | 'EVENING_BREAK' | 'LUNCH_BREAK';
 
 export interface DailyBreakWindow {
   id: DailyBreakId;
@@ -12,14 +12,37 @@ export interface DailyBreakWindow {
   endUtcMs: number;
 }
 
-const DAILY_BREAK_SPECS: ReadonlyArray<{
+interface DailyBreakSpec {
   id: DailyBreakId;
   label: string;
   shortLabel: string;
   startHour: number;
   startMinute: number;
   durationMinutes: number;
-}> = [
+}
+
+const TODAY_SPECIAL_20M_DATE = '2026-12-08';
+const RECURRING_MIDDAY_START_DATE = '2026-12-09';
+
+const TODAY_SPECIAL_BREAK_SPEC: DailyBreakSpec = {
+  id: 'MIDDAY_BREAK',
+  label: 'Midday Break · 30 min (1:35 PM – 2:05 PM IST)',
+  shortLabel: '30m Break (1:35–2:05 PM IST)',
+  startHour: 13,
+  startMinute: 35,
+  durationMinutes: 30,
+};
+
+const RECURRING_MIDDAY_BREAK_SPEC: DailyBreakSpec = {
+  id: 'MIDDAY_BREAK',
+  label: 'Midday Break · 15 min (2:00 PM – 2:15 PM IST · 4h Sitting Break)',
+  shortLabel: '15m Break (2:00–2:15 PM IST)',
+  startHour: 14,
+  startMinute: 0,
+  durationMinutes: 15,
+};
+
+const CORE_DAILY_BREAK_SPECS: ReadonlyArray<DailyBreakSpec> = [
   {
     id: 'EVENING_BREAK',
     label: 'Evening Break · 45 min (5:15 PM – 6:00 PM IST)',
@@ -44,8 +67,26 @@ function getIstMidnightUtcMs(utcMs: number): number {
   return shiftedMidnight - IST_OFFSET_MS;
 }
 
+function getIstDateYmdFromMidnight(istMidnightUtcMs: number): string {
+  const shifted = new Date(istMidnightUtcMs + IST_OFFSET_MS);
+  const y = shifted.getUTCFullYear();
+  const m = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(shifted.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 function getBreaksForIstMidnight(istMidnightUtcMs: number): DailyBreakWindow[] {
-  return DAILY_BREAK_SPECS.map((spec) => {
+  const istYmd = getIstDateYmdFromMidnight(istMidnightUtcMs);
+  const specs: DailyBreakSpec[] = [];
+
+  if (istYmd === TODAY_SPECIAL_20M_DATE) {
+    specs.push(TODAY_SPECIAL_BREAK_SPEC);
+  } else if (istYmd >= RECURRING_MIDDAY_START_DATE) {
+    specs.push(RECURRING_MIDDAY_BREAK_SPEC);
+  }
+  specs.push(...CORE_DAILY_BREAK_SPECS);
+
+  return specs.map((spec) => {
     const startUtcMs =
       istMidnightUtcMs + (spec.startHour * 60 + spec.startMinute) * 60 * 1000;
     const endUtcMs = startUtcMs + spec.durationMinutes * 60 * 1000;

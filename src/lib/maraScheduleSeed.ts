@@ -41,15 +41,20 @@ interface DaySlotSpec {
 interface DayPlanSpec {
   dayLabel: string;
   istDateYmd: string;
+  startIstHms?: [number, number, number];
   slots: DaySlotSpec[];
 }
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const BREAK_SECONDS = 30 * 60; // 30-minute break after each class
 
+function istTimeUtcMs(dateYmd: string, h: number, m: number, s: number): number {
+  const [y, mo, d] = dateYmd.split('-').map(Number);
+  return Date.UTC(y, mo - 1, d, h, m, s, 0) - IST_OFFSET_MS;
+}
+
 function ist10AmUtcMs(dateYmd: string): number {
-  const [y, m, d] = dateYmd.split('-').map(Number);
-  return Date.UTC(y, m - 1, d, 10, 0, 0, 0) - IST_OFFSET_MS;
+  return istTimeUtcMs(dateYmd, 10, 0, 0);
 }
 
 const MARA_PLAN: DayPlanSpec[] = [
@@ -162,6 +167,7 @@ const MARA_PLAN: DayPlanSpec[] = [
   {
     dayLabel: 'N5',
     istDateYmd: '2026-12-09',
+    startIstHms: [12, 38, 0],
     slots: [
       {
         slotLabel: 'S1',
@@ -714,7 +720,10 @@ export function buildMaraLockedClasses(): SeededClassRecord[] {
   const classes: SeededClassRecord[] = [];
 
   for (const day of MARA_PLAN) {
-    let cursorUtcMs = advanceOutOfDailyBreak(ist10AmUtcMs(day.istDateYmd));
+    const baseStartUtcMs = day.startIstHms
+      ? istTimeUtcMs(day.istDateYmd, ...day.startIstHms)
+      : ist10AmUtcMs(day.istDateYmd);
+    let cursorUtcMs = advanceOutOfDailyBreak(baseStartUtcMs);
 
     for (let i = 0; i < day.slots.length; i++) {
       const slot = day.slots[i];

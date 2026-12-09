@@ -36,6 +36,7 @@ interface RevisionSessionSpec {
   instructor: string;
   seriesName: string;
   chapter: string;
+  startIstHms?: [number, number, number];
   parts: RawPartSpec[];
 }
 
@@ -48,9 +49,13 @@ interface RevisionDaySpec {
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const SESSION_GAP_SECONDS = 10 * 60; // Strict 10-minute gap between distinct sessions
 
+function istTimeUtcMs(dateYmd: string, h: number, m: number, s: number): number {
+  const [y, mo, d] = dateYmd.split('-').map(Number);
+  return Date.UTC(y, mo - 1, d, h, m, s, 0) - IST_OFFSET_MS;
+}
+
 function ist6AmUtcMs(dateYmd: string): number {
-  const [y, m, d] = dateYmd.split('-').map(Number);
-  return Date.UTC(y, m - 1, d, 6, 0, 0, 0) - IST_OFFSET_MS;
+  return istTimeUtcMs(dateYmd, 6, 0, 0);
 }
 
 // Revision sessions starting tomorrow (N2 · 06 Dec 2026) at 06:00:00 AM IST.
@@ -147,6 +152,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
         instructor: 'Chaitanya Sir · DexterChem',
         seriesName: 'DexterChem · Revision Series',
         chapter: 'Chemical Bonding (CHEM - P1)',
+        startIstHms: [10, 20, 0],
         parts: [
           {
             youtubeId: '-D8hhV07GZo',
@@ -162,6 +168,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
         instructor: 'Rapid Revision · Maths',
         seriesName: 'Rapid Revision · Maths',
         chapter: 'Matrices & Determinants (MATHS - P1)',
+        startIstHms: [8, 13, 24],
         parts: [
           {
             youtubeId: 'xMrJe8oM9NA',
@@ -978,6 +985,9 @@ export function buildRevisionLockedClasses(): SeededRevisionRecord[] {
     let cursorUtcMs = ist6AmUtcMs(day.istDateYmd);
 
     for (const spec of day.sessions) {
+      if (spec.startIstHms) {
+        cursorUtcMs = istTimeUtcMs(day.istDateYmd, ...spec.startIstHms);
+      }
       let offsetCursor = 0;
       const joinedParts: JoinedStreamPart[] = spec.parts.map((part) => {
         const startOffsetSeconds = offsetCursor;

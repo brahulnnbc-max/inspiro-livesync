@@ -68,7 +68,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
             Locked IST Timetable
           </h2>
           <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-            Daily locked IST breaks: 5:15–6:00 PM IST (45m) and 7:15–7:30 PM IST Lunch (15m) — live streams pause and resume automatically.
+            Daily locked IST breaks: 2:00–2:15 PM IST (15m after 4h sitting; today 1:35–2:05 PM), 5:15–6:00 PM IST (45m), and 7:15–7:30 PM IST Lunch (15m) — live streams pause and resume automatically.
           </p>
         </div>
 

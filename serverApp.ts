@@ -131,6 +131,8 @@ function hydrateMissingSeeds(existing: LockedClassRecord[]): {
   let changed = false;
   const freshMara = buildMaraLockedClasses();
   const maraById = new Map(freshMara.map((m) => [m.id, m]));
+  const freshRev = buildRevisionLockedClasses();
+  const revById = new Map(freshRev.map((r) => [r.id, r]));
 
   const classes = existing.map((c) => {
     let next = c;
@@ -162,6 +164,19 @@ function hydrateMissingSeeds(existing: LockedClassRecord[]): {
           endUtcMs: expectedEndUtcMs,
         };
       }
+    } else if (revById.has(next.id)) {
+      const revSeed = revById.get(next.id)!;
+      if (
+        next.startUtcMs !== revSeed.startUtcMs ||
+        next.endUtcMs !== revSeed.endUtcMs
+      ) {
+        changed = true;
+        next = {
+          ...next,
+          startUtcMs: revSeed.startUtcMs,
+          endUtcMs: revSeed.endUtcMs,
+        };
+      }
     } else if (next.category === 'CUSTOM') {
       const adjStart = advanceOutOfDailyBreak(next.startUtcMs);
       const durSec = next.durationSeconds ?? next.durationMinutes * 60;
@@ -188,7 +203,7 @@ function hydrateMissingSeeds(existing: LockedClassRecord[]): {
     }
   }
 
-  for (const rev of buildRevisionLockedClasses()) {
+  for (const rev of freshRev) {
     if (!existingIds.has(rev.id)) {
       classes.push(rev);
       existingIds.add(rev.id);
@@ -323,6 +338,7 @@ export function createClassroomApiApp() {
   });
 
   app.get('/api/time', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
     res.json({
       serverNowUtcMs: Date.now(),
       timezone: 'Asia/Kolkata',
@@ -331,6 +347,7 @@ export function createClassroomApiApp() {
   });
 
   app.get('/api/classes', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
     const store = ensureStore();
     const sorted = [...store.classes].sort((a, b) => a.startUtcMs - b.startUtcMs);
     res.json({

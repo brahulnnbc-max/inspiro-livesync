@@ -43,17 +43,18 @@ const GAP_DAYS: ReadonlyArray<{
   istDateYmd: string;
   title: string;
 }> = [
-  { dayLabel: 'GAP 1', istDateYmd: '2026-12-12', title: 'GAP 1 · Solo Re-solve Day (N5–N7 ★ PYQs + Error Copy + Org Recall)' },
-  { dayLabel: 'GAP 2', istDateYmd: '2026-12-15', title: 'GAP 2 · Solo Re-solve Day (N8–N9 ★ PYQs + Error Copy + Org Recall)' },
-  { dayLabel: 'GAP 3', istDateYmd: '2026-12-18', title: 'GAP 3 · Solo Re-solve Day (N10–N11 ★ PYQs + Error Copy + Org Recall)' },
-  { dayLabel: 'GAP 4', istDateYmd: '2026-12-21', title: 'GAP 4 · Solo Re-solve Day (N12–N13 ★ PYQs + Error Copy + Org Recall)' },
-  { dayLabel: 'GAP 5', istDateYmd: '2026-12-24', title: 'GAP 5 · Solo Re-solve Day (N14–N15 ★ PYQs + Error Copy + Org Recall)' },
-  { dayLabel: 'GAP 6', istDateYmd: '2026-12-27', title: 'GAP 6 · Solo Re-solve Day (N16–N17 P1 Wrap-up ★ PYQs + Org Recall)' },
-  { dayLabel: 'GAP 7', istDateYmd: '2026-12-30', title: 'GAP 7 · Solo Re-solve Day (N18–N19 ★ PYQs + Error Copy + Org Recall)' },
-  { dayLabel: 'GAP 8', istDateYmd: '2027-01-02', title: 'GAP 8 · Solo Re-solve Day (N20–N21 ★ PYQs + Error Copy + Org Recall)' },
-  { dayLabel: 'GAP 9', istDateYmd: '2027-01-05', title: 'GAP 9 · Solo Re-solve Day (N22–N23 ★ PYQs + Error Copy + Org Recall)' },
-  { dayLabel: 'GAP 10', istDateYmd: '2027-01-08', title: 'GAP 10 · Solo Re-solve Day (N24–N25 ★ PYQs + Error Copy + Org Recall)' },
-  { dayLabel: 'GAP 11', istDateYmd: '2027-01-11', title: 'GAP 11 · Final Solo Re-solve Day (N26–N27 ★ PYQs + Error Copy)' },
+  { dayLabel: 'GAP 1', istDateYmd: '2026-12-10', title: 'GAP 1 · Full Solo Re-solve Day (N4–N5 ★ PYQs + Chem Bonding & Org Recall)' },
+  { dayLabel: 'GAP 2', istDateYmd: '2026-12-13', title: 'GAP 2 · Solo Re-solve Day (N6–N7 ★ PYQs + Error Copy + Org Recall)' },
+  { dayLabel: 'GAP 3', istDateYmd: '2026-12-16', title: 'GAP 3 · Solo Re-solve Day (N8–N9 ★ PYQs + Error Copy + Org Recall)' },
+  { dayLabel: 'GAP 4', istDateYmd: '2026-12-19', title: 'GAP 4 · Solo Re-solve Day (N10–N11 ★ PYQs + Error Copy + Org Recall)' },
+  { dayLabel: 'GAP 5', istDateYmd: '2026-12-22', title: 'GAP 5 · Solo Re-solve Day (N12–N13 ★ PYQs + Error Copy + Org Recall)' },
+  { dayLabel: 'GAP 6', istDateYmd: '2026-12-25', title: 'GAP 6 · Solo Re-solve Day (N14–N15 ★ PYQs + Error Copy + Org Recall)' },
+  { dayLabel: 'GAP 7', istDateYmd: '2026-12-28', title: 'GAP 7 · Solo Re-solve Day (N16–N17 P1 Wrap-up ★ PYQs + Org Recall)' },
+  { dayLabel: 'GAP 8', istDateYmd: '2026-12-31', title: 'GAP 8 · Solo Re-solve Day (N18–N19 ★ PYQs + Error Copy + Org Recall)' },
+  { dayLabel: 'GAP 9', istDateYmd: '2027-01-03', title: 'GAP 9 · Solo Re-solve Day (N20–N21 ★ PYQs + Error Copy + Org Recall)' },
+  { dayLabel: 'GAP 10', istDateYmd: '2027-01-06', title: 'GAP 10 · Solo Re-solve Day (N22–N23 ★ PYQs + Error Copy + Org Recall)' },
+  { dayLabel: 'GAP 11', istDateYmd: '2027-01-09', title: 'GAP 11 · Solo Re-solve Day (N24–N25 ★ PYQs + Error Copy + Org Recall)' },
+  { dayLabel: 'GAP 12', istDateYmd: '2027-01-12', title: 'GAP 12 · Final Solo Re-solve Day (N26–N27 ★ PYQs + Error Copy)' },
 ];
 
 export const TimetableView: React.FC<TimetableViewProps> = ({
@@ -115,7 +116,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
             Locked IST Timetable · 2-On / 1-Gap Plan
           </h2>
           <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-            Daily locked IST breaks: 2:00–2:15 PM IST (15m after 4h sitting), 5:15–6:00 PM IST (45m), and 7:15–7:30 PM IST Lunch (15m) — 1 solo re-solve gap day after every 2 marathon days (ends 10 Jan 2027).
+            Daily locked IST breaks: 2:00–2:15 PM IST (15m after 4h sitting), 5:15–6:00 PM IST (45m), and 7:15–7:30 PM IST Lunch (15m) — 10 Dec is a full Gap Day, then 2-On / 1-Gap onward (ends 11 Jan 2027).
           </p>
         </div>
 

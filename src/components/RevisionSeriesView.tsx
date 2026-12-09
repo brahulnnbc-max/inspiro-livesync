@@ -113,7 +113,7 @@ export const RevisionSeriesView: React.FC<RevisionSeriesViewProps> = ({
         <div className="space-y-1.5">
           <div className="inline-flex items-center gap-2 text-xs font-semibold text-sky-600 dark:text-sky-400">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Pre-Marathon Morning Revision Series · N2 (06 Dec) to N27 (10 Jan · 2-On / 1-Gap)</span>
+            <span>Pre-Marathon Morning Revision Series · N2 (06 Dec) to N27 (11 Jan · 2-On / 1-Gap)</span>
           </div>
           <h2 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Revision Series Schedule (06:00 AM IST)
@@ -162,7 +162,7 @@ export const RevisionSeriesView: React.FC<RevisionSeriesViewProps> = ({
             06:00 AM IST
           </p>
           <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-            N2 (06 Dec) – N27 (10 Jan · 2-On / 1-Gap)
+            N2 (06 Dec) – N27 (11 Jan · 2-On / 1-Gap)
           </p>
         </div>
 
@@ -214,17 +214,27 @@ export const RevisionSeriesView: React.FC<RevisionSeriesViewProps> = ({
             const prevGroup = idx > 0 ? groupedByDay[idx - 1] : null;
             const prevDayMs = prevGroup ? Date.parse(`${prevGroup.dateKey}T00:00:00Z`) : null;
             const curDayMs = Date.parse(`${group.dateKey}T00:00:00Z`);
-            const showGapBefore =
-              prevDayMs !== null &&
-              Number.isFinite(prevDayMs) &&
-              Number.isFinite(curDayMs) &&
-              Math.round((curDayMs - prevDayMs) / (24 * 60 * 60 * 1000)) === 2 &&
-              group.dayLabel !== 'N12';
-
-            const gapDateStr =
-              showGapBefore && prevDayMs !== null
-                ? new Date(prevDayMs + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-                : null;
+            const gapDatesBetween: string[] = [];
+            if (prevDayMs !== null && Number.isFinite(prevDayMs) && Number.isFinite(curDayMs)) {
+              const revGapSet = new Set([
+                '2026-12-10',
+                '2026-12-13',
+                '2026-12-16',
+                '2026-12-19',
+                '2026-12-22',
+                '2026-12-25',
+                '2026-12-28',
+                '2026-12-31',
+                '2027-01-03',
+                '2027-01-06',
+                '2027-01-09',
+              ]);
+              for (let t = prevDayMs + 24 * 60 * 60 * 1000; t < curDayMs; t += 24 * 60 * 60 * 1000) {
+                const ymd = new Date(t).toISOString().slice(0, 10);
+                if (revGapSet.has(ymd)) gapDatesBetween.push(ymd);
+              }
+            }
+            const gapDateStr = gapDatesBetween[0] ?? null;
 
             return (
               <React.Fragment key={`${group.dayLabel}-${group.dateKey}`}>

@@ -298,7 +298,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
   },
   {
     dayLabel: 'N8',
-    istDateYmd: '2026-12-12',
+    istDateYmd: '2026-12-13',
     sessions: [
       {
         slotLabel: 'REV-1',
@@ -319,7 +319,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
   },
   {
     dayLabel: 'N9',
-    istDateYmd: '2026-12-13',
+    istDateYmd: '2026-12-14',
     sessions: [
       {
         slotLabel: 'REV-1',
@@ -350,7 +350,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
   },
   {
     dayLabel: 'N10',
-    istDateYmd: '2026-12-14',
+    istDateYmd: '2026-12-16',
     sessions: [
       {
         slotLabel: 'REV-1',
@@ -406,7 +406,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
   },
   {
     dayLabel: 'N12',
-    istDateYmd: '2026-12-16',
+    istDateYmd: '2026-12-19',
     sessions: [
       {
         slotLabel: 'REV-1',
@@ -427,7 +427,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
   },
   {
     dayLabel: 'N13',
-    istDateYmd: '2026-12-17',
+    istDateYmd: '2026-12-20',
     sessions: [
       {
         slotLabel: 'REV-1',
@@ -468,7 +468,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
   },
   {
     dayLabel: 'N14',
-    istDateYmd: '2026-12-18',
+    istDateYmd: '2026-12-22',
     sessions: [
       {
         slotLabel: 'REV-1',
@@ -509,7 +509,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
   },
   {
     dayLabel: 'N15',
-    istDateYmd: '2026-12-19',
+    istDateYmd: '2026-12-23',
     sessions: [
       {
         slotLabel: 'REV-1',
@@ -570,7 +570,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
   },
   {
     dayLabel: 'N16',
-    istDateYmd: '2026-12-20',
+    istDateYmd: '2026-12-25',
     sessions: [
       {
         slotLabel: 'REV-1',
@@ -616,7 +616,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
   },
   {
     dayLabel: 'N17',
-    istDateYmd: '2026-12-21',
+    istDateYmd: '2026-12-26',
     sessions: [
       {
         slotLabel: 'REV-1',
@@ -642,7 +642,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
   },
   {
     dayLabel: 'N18',
-    istDateYmd: '2026-12-22',
+    istDateYmd: '2026-12-28',
     sessions: [
       {
         slotLabel: 'REV-1',
@@ -683,7 +683,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
   },
   {
     dayLabel: 'N19',
-    istDateYmd: '2026-12-23',
+    istDateYmd: '2026-12-29',
     sessions: [
       {
         slotLabel: 'REV-1',
@@ -704,7 +704,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
   },
   {
     dayLabel: 'N20',
-    istDateYmd: '2026-12-24',
+    istDateYmd: '2026-12-31',
     sessions: [
       {
         slotLabel: 'REV-1',
@@ -725,7 +725,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
   },
   {
     dayLabel: 'N21',
-    istDateYmd: '2026-12-25',
+    istDateYmd: '2027-01-01',
     sessions: [
       {
         slotLabel: 'REV-1',
@@ -761,7 +761,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
   },
   {
     dayLabel: 'N22',
-    istDateYmd: '2026-12-26',
+    istDateYmd: '2027-01-03',
     sessions: [
       {
         slotLabel: 'REV-1',
@@ -797,7 +797,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
   },
   {
     dayLabel: 'N23',
-    istDateYmd: '2026-12-27',
+    istDateYmd: '2027-01-04',
     sessions: [
       {
         slotLabel: 'REV-1',
@@ -838,7 +838,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
   },
   {
     dayLabel: 'N24',
-    istDateYmd: '2026-12-28',
+    istDateYmd: '2027-01-06',
     sessions: [
       {
         slotLabel: 'REV-1',
@@ -869,7 +869,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
   },
   {
     dayLabel: 'N25',
-    istDateYmd: '2026-12-29',
+    istDateYmd: '2027-01-07',
     sessions: [
       {
         slotLabel: 'REV-1',
@@ -920,7 +920,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
   },
   {
     dayLabel: 'N26',
-    istDateYmd: '2026-12-30',
+    istDateYmd: '2027-01-09',
     sessions: [
       {
         slotLabel: 'REV-1',
@@ -956,7 +956,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
   },
   {
     dayLabel: 'N27',
-    istDateYmd: '2026-12-31',
+    istDateYmd: '2027-01-10',
     sessions: [
       {
         slotLabel: 'REV-1',

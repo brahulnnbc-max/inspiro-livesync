@@ -30,41 +30,46 @@ const MARA_ROWS: MaraChecklistRow[] = [
   { dayLabel: 'N5', dateShort: '09 Dec', istDateYmd: '2026-12-09', phase: 'CHEM + MATH', s1Label: 'Chemical Bonding', s2Label: 'Matrices & Determinants', sub: 'C+M', pri: 'P1', defaultSubject: 'Chemistry', requiresTwoSlots: true },
   { dayLabel: 'N6', dateShort: '10 Dec', istDateYmd: '2026-12-10', phase: 'PHYS + CHEM', s1Label: 'EM Induction + AC', s2Label: 'Chemical Kinetics', sub: 'P+C', pri: 'P1', defaultSubject: 'Physics', requiresTwoSlots: true },
   { dayLabel: 'N7', dateShort: '11 Dec', istDateYmd: '2026-12-11', phase: 'MATH + PHYS', s1Label: 'Differential Equations', s2Label: 'Heat & Thermodynamics', sub: 'M+P', pri: 'P1', defaultSubject: 'Mathematics', requiresTwoSlots: true },
-  { dayLabel: 'N8', dateShort: '12 Dec', istDateYmd: '2026-12-12', phase: 'CHEM + MATH', s1Label: 'Hydrocarbons', s2Label: 'Area Under Curves', sub: 'C+M', pri: 'P1', defaultSubject: 'Chemistry', requiresTwoSlots: true },
-  { dayLabel: 'N9', dateShort: '13 Dec', istDateYmd: '2026-12-13', phase: 'PHYS + CHEM', s1Label: 'Semiconductors', s2Label: 'Classification & Periodic', sub: 'P+C', pri: 'P1', defaultSubject: 'Physics', requiresTwoSlots: true },
-  { dayLabel: 'N10', dateShort: '14 Dec', istDateYmd: '2026-12-14', phase: 'MATH + PHYS', s1Label: 'Binomial Theorem', s2Label: 'Laws of Motion', sub: 'M+P', pri: 'P1', defaultSubject: 'Mathematics', requiresTwoSlots: true },
-  { dayLabel: 'N11', dateShort: '15 Dec', istDateYmd: '2026-12-15', phase: 'CHEM + MATH', s1Label: 'd and f Block', s2Label: 'Sets & Relations', sub: 'C+M', pri: 'P1', defaultSubject: 'Chemistry', requiresTwoSlots: true },
-  { dayLabel: 'N12', dateShort: '16 Dec', istDateYmd: '2026-12-16', phase: 'PHYS + CHEM', s1Label: 'Oscillations / SHM', s2Label: 'Haloalkanes & Haloarenes', sub: 'P+C', pri: 'P1', defaultSubject: 'Physics', requiresTwoSlots: true },
-  { dayLabel: 'N13', dateShort: '17 Dec', istDateYmd: '2026-12-17', phase: 'MATH + PHYS', s1Label: 'Quadratic Equation', s2Label: 'Waves and Sound', sub: 'M+P', pri: 'P1', defaultSubject: 'Mathematics', requiresTwoSlots: true },
-  { dayLabel: 'N14', dateShort: '18 Dec', istDateYmd: '2026-12-18', phase: 'CHEM + MATH', s1Label: 'Biomolecules', s2Label: 'Continuity & Differentiability', sub: 'C+M', pri: 'P1', defaultSubject: 'Chemistry', requiresTwoSlots: true },
-  { dayLabel: 'N15', dateShort: '19 Dec', istDateYmd: '2026-12-19', phase: 'PHYS + CHEM', s1Label: 'Modern Physics - Dual', s2Label: 'Mole Concept', sub: 'P+C', pri: 'P1', defaultSubject: 'Physics', requiresTwoSlots: true },
-  { dayLabel: 'N16', dateShort: '20 Dec', istDateYmd: '2026-12-20', phase: 'MATH + PHYS', s1Label: 'Straight Line & Circle', s2Label: 'Units & Dimensions + Vector', sub: 'M+P', pri: 'P1', defaultSubject: 'Mathematics', requiresTwoSlots: true },
-  { dayLabel: 'N17', dateShort: '21 Dec', istDateYmd: '2026-12-21', phase: 'CHEM + MATH', s1Label: 'p-Block', s2Label: 'Permutation Combination', sub: 'C+M', pri: 'P1', defaultSubject: 'Chemistry', requiresTwoSlots: true },
-  { dayLabel: 'N18', dateShort: '22 Dec', istDateYmd: '2026-12-22', phase: 'PHYS + CHEM', s1Label: 'Wave Optics', s2Label: 'Amines', sub: 'P+C', pri: 'P1', defaultSubject: 'Physics', requiresTwoSlots: true },
-  { dayLabel: 'N19', dateShort: '23 Dec', istDateYmd: '2026-12-23', phase: 'MATH + PHYS', s1Label: 'Functions', s2Label: 'Capacitance', sub: 'M+P', pri: 'P1', defaultSubject: 'Mathematics', requiresTwoSlots: true },
-  { dayLabel: 'N20', dateShort: '24 Dec', istDateYmd: '2026-12-24', phase: 'CHEM + MATH', s1Label: 'Solutions', s2Label: 'Probability + Complex + Stat', sub: 'C+M', pri: 'P1', defaultSubject: 'Chemistry', requiresTwoSlots: true },
-  { dayLabel: 'N21', dateShort: '25 Dec', istDateYmd: '2026-12-25', phase: 'PHYS + CHEM', s1Label: 'Work Power Energy', s2Label: 'Electrochemistry', sub: 'P+C', pri: 'P1', defaultSubject: 'Physics', requiresTwoSlots: true },
-  { dayLabel: 'N22', dateShort: '26 Dec', istDateYmd: '2026-12-26', phase: 'MATH + PHYS', s1Label: 'Conic Section', s2Label: 'EM Waves', sub: 'M+P', pri: 'P1', defaultSubject: 'Mathematics', requiresTwoSlots: true },
-  { dayLabel: 'N23', dateShort: '27 Dec', istDateYmd: '2026-12-27', phase: 'CHEM + MATH', s1Label: 'Thermodynamics', s2Label: 'Sequences and Series', sub: 'C+M', pri: 'P1', defaultSubject: 'Chemistry', requiresTwoSlots: true },
-  { dayLabel: 'N24', dateShort: '28 Dec', istDateYmd: '2026-12-28', phase: 'PHYS + CHEM', s1Label: 'Rotational Motion', s2Label: 'Alcohols Phenols Ethers', sub: 'P+C', pri: 'P1', defaultSubject: 'Physics', requiresTwoSlots: true },
-  { dayLabel: 'N25', dateShort: '29 Dec', istDateYmd: '2026-12-29', phase: 'PHYS + CHEM', s1Label: 'Magnetic Effects', s2Label: 'Aldehydes & Ketones', sub: 'P+C', pri: 'P1', defaultSubject: 'Physics', requiresTwoSlots: true },
-  { dayLabel: 'N26', dateShort: '30 Dec', istDateYmd: '2026-12-30', phase: 'CHEM + CHEM', s1Label: 'Chemical Equilibrium', s2Label: 'Ionic Equilibrium', sub: 'C+C', pri: 'P1', defaultSubject: 'Chemistry', requiresTwoSlots: true },
-  { dayLabel: 'N27', dateShort: '31 Dec', istDateYmd: '2026-12-31', phase: 'CHEM + BUFFER', s1Label: 'Coordination Compounds', s2Label: 'BUFFER - Weak Chapters', sub: 'C+B', pri: 'P1', defaultSubject: 'Chemistry', requiresTwoSlots: true },
-  { dayLabel: 'N28', dateShort: '01 Jan', istDateYmd: '2027-01-01', phase: 'BUFFER', s1Label: 'BUFFER DAY - All Pending + Error Copy Revision', s2Label: null, sub: 'GAP', pri: 'BUFFER', defaultSubject: 'General', requiresTwoSlots: false },
-  { dayLabel: 'N29', dateShort: '02 Jan', istDateYmd: '2027-01-02', phase: 'BUFFER', s1Label: 'BUFFER DAY 2 - All Pending + Error Copy Revision', s2Label: null, sub: 'GAP', pri: 'BUFFER', defaultSubject: 'General', requiresTwoSlots: false },
-  { dayLabel: 'N30', dateShort: '03 Jan', istDateYmd: '2027-01-03', phase: 'MOCK', s1Label: 'FULL MOCK 1 + Analysis + Error Copy', s2Label: null, sub: 'MOCK', pri: 'MOCK', defaultSubject: 'General', requiresTwoSlots: false },
-  { dayLabel: 'N31', dateShort: '04 Jan', istDateYmd: '2027-01-04', phase: 'MOCK', s1Label: 'FULL MOCK 2 + Analysis + Error Copy', s2Label: null, sub: 'MOCK', pri: 'MOCK', defaultSubject: 'General', requiresTwoSlots: false },
-  { dayLabel: 'N32', dateShort: '05 Jan', istDateYmd: '2027-01-05', phase: 'MOCK', s1Label: 'FULL MOCK 3 + Analysis + Error Copy', s2Label: null, sub: 'MOCK', pri: 'MOCK', defaultSubject: 'General', requiresTwoSlots: false },
-  { dayLabel: 'N33', dateShort: '06 Jan', istDateYmd: '2027-01-06', phase: 'MOCK', s1Label: 'FULL MOCK 4 + Analysis + Error Copy', s2Label: null, sub: 'MOCK', pri: 'MOCK', defaultSubject: 'General', requiresTwoSlots: false },
-  { dayLabel: 'N34', dateShort: '07 Jan', istDateYmd: '2027-01-07', phase: 'MOCK', s1Label: 'FULL MOCK 5 + Analysis + Error Copy', s2Label: null, sub: 'MOCK', pri: 'MOCK', defaultSubject: 'General', requiresTwoSlots: false },
-  { dayLabel: 'N35', dateShort: '08 Jan', istDateYmd: '2027-01-08', phase: 'REVISION', s1Label: 'PYQ Marathon - MATH (All 16 Ch)', s2Label: null, sub: 'REV', pri: 'REV', defaultSubject: 'Mathematics', requiresTwoSlots: false },
-  { dayLabel: 'N36', dateShort: '09 Jan', istDateYmd: '2027-01-09', phase: 'REVISION', s1Label: 'PYQ Marathon - PHYS (All 17 Ch)', s2Label: null, sub: 'REV', pri: 'REV', defaultSubject: 'Physics', requiresTwoSlots: false },
-  { dayLabel: 'N37', dateShort: '10 Jan', istDateYmd: '2027-01-10', phase: 'REVISION', s1Label: 'PYQ Marathon - CHEM (All 20 Ch)', s2Label: null, sub: 'REV', pri: 'REV', defaultSubject: 'Chemistry', requiresTwoSlots: false },
-  { dayLabel: 'N38', dateShort: '11 Jan', istDateYmd: '2027-01-11', phase: 'MOCK', s1Label: 'FULL MOCK 6 + Analysis', s2Label: null, sub: 'MOCK', pri: 'MOCK', defaultSubject: 'General', requiresTwoSlots: false },
-  { dayLabel: 'N39', dateShort: '12 Jan', istDateYmd: '2027-01-12', phase: 'MOCK', s1Label: 'FULL MOCK 7 + Analysis', s2Label: null, sub: 'MOCK', pri: 'MOCK', defaultSubject: 'General', requiresTwoSlots: false },
-  { dayLabel: 'N40', dateShort: '13 Jan', istDateYmd: '2027-01-13', phase: 'REVISION', s1Label: 'Error Copy Only + Formula Sheets', s2Label: null, sub: 'REV', pri: 'REV', defaultSubject: 'General', requiresTwoSlots: false },
-  { dayLabel: 'N41', dateShort: '14 Jan', istDateYmd: '2027-01-14', phase: 'REVISION', s1Label: 'Error Copy Only + Formula Sheets', s2Label: null, sub: 'REV', pri: 'REV', defaultSubject: 'General', requiresTwoSlots: false },
-  { dayLabel: 'N42', dateShort: '15 Jan', istDateYmd: '2027-01-15', phase: 'FINAL', s1Label: 'LIGHT REVISION + Early Sleep - Exam Ready', s2Label: null, sub: 'FINAL', pri: 'FINAL', defaultSubject: 'General', requiresTwoSlots: false },
+  { dayLabel: 'GAP 1', dateShort: '12 Dec', istDateYmd: '2026-12-12', phase: 'SOLO RE-SOLVE', s1Label: 'Re-solve N5–N7 ★ PYQs Alone + Error Copy + Org Recall', s2Label: null, sub: 'GAP', pri: 'GAP', defaultSubject: 'General', requiresTwoSlots: false },
+  { dayLabel: 'N8', dateShort: '13 Dec', istDateYmd: '2026-12-13', phase: 'CHEM + MATH', s1Label: 'Hydrocarbons', s2Label: 'Area Under Curves', sub: 'C+M', pri: 'P1', defaultSubject: 'Chemistry', requiresTwoSlots: true },
+  { dayLabel: 'N9', dateShort: '14 Dec', istDateYmd: '2026-12-14', phase: 'PHYS + CHEM', s1Label: 'Semiconductors', s2Label: 'Classification & Periodic', sub: 'P+C', pri: 'P1', defaultSubject: 'Physics', requiresTwoSlots: true },
+  { dayLabel: 'GAP 2', dateShort: '15 Dec', istDateYmd: '2026-12-15', phase: 'SOLO RE-SOLVE', s1Label: 'Re-solve N8–N9 ★ PYQs Alone + Error Copy + Org Recall', s2Label: null, sub: 'GAP', pri: 'GAP', defaultSubject: 'General', requiresTwoSlots: false },
+  { dayLabel: 'N10', dateShort: '16 Dec', istDateYmd: '2026-12-16', phase: 'MATH + PHYS', s1Label: 'Binomial Theorem', s2Label: 'Laws of Motion', sub: 'M+P', pri: 'P1', defaultSubject: 'Mathematics', requiresTwoSlots: true },
+  { dayLabel: 'N11', dateShort: '17 Dec', istDateYmd: '2026-12-17', phase: 'CHEM + MATH', s1Label: 'd and f Block', s2Label: 'Sets & Relations', sub: 'C+M', pri: 'P1', defaultSubject: 'Chemistry', requiresTwoSlots: true },
+  { dayLabel: 'GAP 3', dateShort: '18 Dec', istDateYmd: '2026-12-18', phase: 'SOLO RE-SOLVE', s1Label: 'Re-solve N10–N11 ★ PYQs Alone + Error Copy + Org Recall', s2Label: null, sub: 'GAP', pri: 'GAP', defaultSubject: 'General', requiresTwoSlots: false },
+  { dayLabel: 'N12', dateShort: '19 Dec', istDateYmd: '2026-12-19', phase: 'PHYS + CHEM', s1Label: 'Oscillations / SHM', s2Label: 'Haloalkanes & Haloarenes', sub: 'P+C', pri: 'P1', defaultSubject: 'Physics', requiresTwoSlots: true },
+  { dayLabel: 'N13', dateShort: '20 Dec', istDateYmd: '2026-12-20', phase: 'MATH + PHYS', s1Label: 'Quadratic Equation', s2Label: 'Waves and Sound', sub: 'M+P', pri: 'P1', defaultSubject: 'Mathematics', requiresTwoSlots: true },
+  { dayLabel: 'GAP 4', dateShort: '21 Dec', istDateYmd: '2026-12-21', phase: 'SOLO RE-SOLVE', s1Label: 'Re-solve N12–N13 ★ PYQs Alone + Error Copy + Org Recall', s2Label: null, sub: 'GAP', pri: 'GAP', defaultSubject: 'General', requiresTwoSlots: false },
+  { dayLabel: 'N14', dateShort: '22 Dec', istDateYmd: '2026-12-22', phase: 'CHEM + MATH', s1Label: 'Biomolecules', s2Label: 'Continuity & Differentiability', sub: 'C+M', pri: 'P1', defaultSubject: 'Chemistry', requiresTwoSlots: true },
+  { dayLabel: 'N15', dateShort: '23 Dec', istDateYmd: '2026-12-23', phase: 'PHYS + CHEM', s1Label: 'Modern Physics - Dual', s2Label: 'Mole Concept', sub: 'P+C', pri: 'P1', defaultSubject: 'Physics', requiresTwoSlots: true },
+  { dayLabel: 'GAP 5', dateShort: '24 Dec', istDateYmd: '2026-12-24', phase: 'SOLO RE-SOLVE', s1Label: 'Re-solve N14–N15 ★ PYQs Alone + Error Copy + Org Recall', s2Label: null, sub: 'GAP', pri: 'GAP', defaultSubject: 'General', requiresTwoSlots: false },
+  { dayLabel: 'N16', dateShort: '25 Dec', istDateYmd: '2026-12-25', phase: 'MATH + PHYS', s1Label: 'Straight Line & Circle', s2Label: 'Units & Dimensions + Vector', sub: 'M+P', pri: 'P1', defaultSubject: 'Mathematics', requiresTwoSlots: true },
+  { dayLabel: 'N17', dateShort: '26 Dec', istDateYmd: '2026-12-26', phase: 'CHEM + MATH', s1Label: 'p-Block', s2Label: 'Permutation Combination', sub: 'C+M', pri: 'P1', defaultSubject: 'Chemistry', requiresTwoSlots: true },
+  { dayLabel: 'GAP 6', dateShort: '27 Dec', istDateYmd: '2026-12-27', phase: 'SOLO RE-SOLVE', s1Label: 'P1 Wrap-Up: Re-solve N16–N17 ★ PYQs + Org Recall', s2Label: null, sub: 'GAP', pri: 'GAP', defaultSubject: 'General', requiresTwoSlots: false },
+  { dayLabel: 'N18', dateShort: '28 Dec', istDateYmd: '2026-12-28', phase: 'PHYS + CHEM', s1Label: 'Wave Optics', s2Label: 'Amines', sub: 'P+C', pri: 'P2', defaultSubject: 'Physics', requiresTwoSlots: true },
+  { dayLabel: 'N19', dateShort: '29 Dec', istDateYmd: '2026-12-29', phase: 'MATH + PHYS', s1Label: 'Functions', s2Label: 'Capacitance', sub: 'M+P', pri: 'P2', defaultSubject: 'Mathematics', requiresTwoSlots: true },
+  { dayLabel: 'GAP 7', dateShort: '30 Dec', istDateYmd: '2026-12-30', phase: 'SOLO RE-SOLVE', s1Label: 'Re-solve N18–N19 ★ PYQs Alone + Error Copy + Org Recall', s2Label: null, sub: 'GAP', pri: 'GAP', defaultSubject: 'General', requiresTwoSlots: false },
+  { dayLabel: 'N20', dateShort: '31 Dec', istDateYmd: '2026-12-31', phase: 'CHEM + MATH', s1Label: 'Solutions', s2Label: 'Probability + Complex + Stat', sub: 'C+M', pri: 'P2', defaultSubject: 'Chemistry', requiresTwoSlots: true },
+  { dayLabel: 'N21', dateShort: '01 Jan', istDateYmd: '2027-01-01', phase: 'PHYS + CHEM', s1Label: 'Work Power Energy', s2Label: 'Electrochemistry', sub: 'P+C', pri: 'P2', defaultSubject: 'Physics', requiresTwoSlots: true },
+  { dayLabel: 'GAP 8', dateShort: '02 Jan', istDateYmd: '2027-01-02', phase: 'SOLO RE-SOLVE', s1Label: 'Re-solve N20–N21 ★ PYQs Alone + Error Copy + Org Recall', s2Label: null, sub: 'GAP', pri: 'GAP', defaultSubject: 'General', requiresTwoSlots: false },
+  { dayLabel: 'N22', dateShort: '03 Jan', istDateYmd: '2027-01-03', phase: 'MATH + PHYS', s1Label: 'Conic Section', s2Label: 'EM Waves', sub: 'M+P', pri: 'P2', defaultSubject: 'Mathematics', requiresTwoSlots: true },
+  { dayLabel: 'N23', dateShort: '04 Jan', istDateYmd: '2027-01-04', phase: 'CHEM + MATH', s1Label: 'Thermodynamics', s2Label: 'Sequences and Series', sub: 'C+M', pri: 'P2', defaultSubject: 'Chemistry', requiresTwoSlots: true },
+  { dayLabel: 'GAP 9', dateShort: '05 Jan', istDateYmd: '2027-01-05', phase: 'SOLO RE-SOLVE', s1Label: 'Re-solve N22–N23 ★ PYQs Alone + Error Copy + Org Recall', s2Label: null, sub: 'GAP', pri: 'GAP', defaultSubject: 'General', requiresTwoSlots: false },
+  { dayLabel: 'N24', dateShort: '06 Jan', istDateYmd: '2027-01-06', phase: 'PHYS + CHEM', s1Label: 'Rotational Motion', s2Label: 'Alcohols Phenols Ethers', sub: 'P+C', pri: 'P3', defaultSubject: 'Physics', requiresTwoSlots: true },
+  { dayLabel: 'N25', dateShort: '07 Jan', istDateYmd: '2027-01-07', phase: 'PHYS + CHEM', s1Label: 'Magnetic Effects', s2Label: 'Aldehydes & Ketones', sub: 'P+C', pri: 'P3', defaultSubject: 'Physics', requiresTwoSlots: true },
+  { dayLabel: 'GAP 10', dateShort: '08 Jan', istDateYmd: '2027-01-08', phase: 'SOLO RE-SOLVE', s1Label: 'Re-solve N24–N25 ★ PYQs Alone + Error Copy + Org Recall', s2Label: null, sub: 'GAP', pri: 'GAP', defaultSubject: 'General', requiresTwoSlots: false },
+  { dayLabel: 'N26', dateShort: '09 Jan', istDateYmd: '2027-01-09', phase: 'CHEM + CHEM', s1Label: 'Chemical Equilibrium', s2Label: 'Ionic Equilibrium', sub: 'C+C', pri: 'P2', defaultSubject: 'Chemistry', requiresTwoSlots: true },
+  { dayLabel: 'N27', dateShort: '10 Jan', istDateYmd: '2027-01-10', phase: 'CHEM + BUFFER', s1Label: 'Coordination Compounds', s2Label: 'BUFFER - Weak Chapters', sub: 'C+B', pri: 'P3', defaultSubject: 'Chemistry', requiresTwoSlots: true },
+  { dayLabel: 'GAP 11', dateShort: '11 Jan', istDateYmd: '2027-01-11', phase: 'SOLO RE-SOLVE', s1Label: 'Final Solo Re-solve (N26–N27 ★ PYQs + Error Copy)', s2Label: null, sub: 'GAP', pri: 'GAP', defaultSubject: 'General', requiresTwoSlots: false },
+  { dayLabel: 'M1', dateShort: '12 Jan', istDateYmd: '2027-01-12', phase: 'MOCK', s1Label: 'FULL MOCK 1 + Analysis + Error Copy', s2Label: null, sub: 'MOCK', pri: 'MOCK', defaultSubject: 'General', requiresTwoSlots: false },
+  { dayLabel: 'M2', dateShort: '13 Jan', istDateYmd: '2027-01-13', phase: 'MOCK', s1Label: 'FULL MOCK 2 + Analysis + Error Copy', s2Label: null, sub: 'MOCK', pri: 'MOCK', defaultSubject: 'General', requiresTwoSlots: false },
+  { dayLabel: 'M3', dateShort: '14 Jan', istDateYmd: '2027-01-14', phase: 'MOCK', s1Label: 'FULL MOCK 3 + Analysis + Error Copy', s2Label: null, sub: 'MOCK', pri: 'MOCK', defaultSubject: 'General', requiresTwoSlots: false },
+  { dayLabel: 'M4', dateShort: '15 Jan', istDateYmd: '2027-01-15', phase: 'MOCK', s1Label: 'FULL MOCK 4 + Analysis + Error Copy', s2Label: null, sub: 'MOCK', pri: 'MOCK', defaultSubject: 'General', requiresTwoSlots: false },
+  { dayLabel: 'R1', dateShort: '16 Jan', istDateYmd: '2027-01-16', phase: 'NICHOD REV', s1Label: 'Top-200 + Error Copy · PHYSICS', s2Label: null, sub: 'REV', pri: 'REV', defaultSubject: 'Physics', requiresTwoSlots: false },
+  { dayLabel: 'R2', dateShort: '17 Jan', istDateYmd: '2027-01-17', phase: 'NICHOD REV', s1Label: 'Top-200 + Error Copy · CHEMISTRY', s2Label: null, sub: 'REV', pri: 'REV', defaultSubject: 'Chemistry', requiresTwoSlots: false },
+  { dayLabel: 'R3', dateShort: '18 Jan', istDateYmd: '2027-01-18', phase: 'NICHOD REV', s1Label: 'Top-200 + Error Copy · MATHS', s2Label: null, sub: 'REV', pri: 'REV', defaultSubject: 'Mathematics', requiresTwoSlots: false },
+  { dayLabel: 'M5', dateShort: '19 Jan', istDateYmd: '2027-01-19', phase: 'MOCK', s1Label: 'FULL MOCK 5 + Formula Sheet Review', s2Label: null, sub: 'MOCK', pri: 'MOCK', defaultSubject: 'General', requiresTwoSlots: false },
+  { dayLabel: 'FINAL', dateShort: '20 Jan', istDateYmd: '2027-01-20', phase: 'FINAL', s1Label: 'LIGHT REVISION + Early Sleep - Exam Ready', s2Label: null, sub: 'FINAL', pri: 'FINAL', defaultSubject: 'General', requiresTwoSlots: false },
 ];
 
 type ChecklistFilter = 'ALL' | 'SCHEDULED' | 'UNSCHEDULED';
@@ -157,13 +162,17 @@ export const MaraPlanChecklistView: React.FC<MaraPlanChecklistViewProps> = ({
 
   const stats = useMemo(() => {
     const scheduledDays = evaluatedRows.filter((r) => r.fullyScheduled).length;
-    const unscheduledDays = evaluatedRows.length - scheduledDays;
+    const unscheduledDays = evaluatedRows.filter(
+      (r) => !r.fullyScheduled && r.row.pri !== 'GAP'
+    ).length;
     return { total: evaluatedRows.length, scheduledDays, unscheduledDays };
   }, [evaluatedRows]);
 
   const visibleRows = useMemo(() => {
     if (filter === 'SCHEDULED') return evaluatedRows.filter((r) => r.fullyScheduled);
-    if (filter === 'UNSCHEDULED') return evaluatedRows.filter((r) => !r.fullyScheduled);
+    if (filter === 'UNSCHEDULED') {
+      return evaluatedRows.filter((r) => !r.fullyScheduled && r.row.pri !== 'GAP');
+    }
     return evaluatedRows;
   }, [evaluatedRows, filter]);
 
@@ -172,10 +181,10 @@ export const MaraPlanChecklistView: React.FC<MaraPlanChecklistViewProps> = ({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-            New Mara Plan · 5 Dec – 15 Jan Checklist
+            New Mara Plan · 2-On / 1-Gap Checklist (Ends 10 Jan)
           </h2>
           <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-            Automatic verification against locked IST classes: green tick when scheduled, red cross when not scheduled.
+            Every 2 marathon days are followed by 1 solo re-solve gap day (N6–N27 finish 10 Jan; Mocks + Nichod 12–20 Jan).
           </p>
         </div>
 
@@ -302,7 +311,9 @@ export const MaraPlanChecklistView: React.FC<MaraPlanChecklistViewProps> = ({
 
                       {/* S1 Auto Tick / Red Cross */}
                       <td className="py-3.5 px-3 text-center">
-                        {s1Scheduled ? (
+                        {row.pri === 'GAP' && !s1Scheduled ? (
+                          <span className="text-slate-400 dark:text-slate-500 font-mono">GAP</span>
+                        ) : s1Scheduled ? (
                           <span
                             title="Session 1 scheduled and locked"
                             aria-label="Session 1 scheduled"
@@ -350,6 +361,10 @@ export const MaraPlanChecklistView: React.FC<MaraPlanChecklistViewProps> = ({
                           <span className="inline-flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
                             <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                             Scheduled
+                          </span>
+                        ) : row.pri === 'GAP' ? (
+                          <span className="inline-flex items-center gap-1.5 font-medium text-amber-600 dark:text-amber-400">
+                            Solo Re-solve Day
                           </span>
                         ) : s1Scheduled && row.requiresTwoSlots && !s2Scheduled ? (
                           <span className="inline-flex items-center gap-1.5 font-medium text-rose-600 dark:text-rose-400">

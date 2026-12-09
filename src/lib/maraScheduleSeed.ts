@@ -240,7 +240,7 @@ const MARA_PLAN: DayPlanSpec[] = [
   },
   {
     dayLabel: 'N8',
-    istDateYmd: '2026-12-12',
+    istDateYmd: '2026-12-13',
     slots: [
       {
         slotLabel: 'S1',
@@ -264,7 +264,7 @@ const MARA_PLAN: DayPlanSpec[] = [
   },
   {
     dayLabel: 'N9',
-    istDateYmd: '2026-12-13',
+    istDateYmd: '2026-12-14',
     slots: [
       {
         slotLabel: 'S1',
@@ -288,7 +288,7 @@ const MARA_PLAN: DayPlanSpec[] = [
   },
   {
     dayLabel: 'N10',
-    istDateYmd: '2026-12-14',
+    istDateYmd: '2026-12-16',
     slots: [
       {
         slotLabel: 'S1',
@@ -312,7 +312,7 @@ const MARA_PLAN: DayPlanSpec[] = [
   },
   {
     dayLabel: 'N11',
-    istDateYmd: '2026-12-15',
+    istDateYmd: '2026-12-17',
     slots: [
       {
         slotLabel: 'S1',
@@ -336,7 +336,7 @@ const MARA_PLAN: DayPlanSpec[] = [
   },
   {
     dayLabel: 'N12',
-    istDateYmd: '2026-12-16',
+    istDateYmd: '2026-12-19',
     slots: [
       {
         slotLabel: 'S1',
@@ -360,7 +360,7 @@ const MARA_PLAN: DayPlanSpec[] = [
   },
   {
     dayLabel: 'N13',
-    istDateYmd: '2026-12-17',
+    istDateYmd: '2026-12-20',
     slots: [
       {
         slotLabel: 'S1',
@@ -384,7 +384,7 @@ const MARA_PLAN: DayPlanSpec[] = [
   },
   {
     dayLabel: 'N14',
-    istDateYmd: '2026-12-18',
+    istDateYmd: '2026-12-22',
     slots: [
       {
         slotLabel: 'S1',
@@ -409,7 +409,7 @@ const MARA_PLAN: DayPlanSpec[] = [
   },
   {
     dayLabel: 'N15',
-    istDateYmd: '2026-12-19',
+    istDateYmd: '2026-12-23',
     slots: [
       {
         slotLabel: 'S1',
@@ -434,7 +434,7 @@ const MARA_PLAN: DayPlanSpec[] = [
   },
   {
     dayLabel: 'N16',
-    istDateYmd: '2026-12-20',
+    istDateYmd: '2026-12-25',
     slots: [
       {
         slotLabel: 'S1',
@@ -458,7 +458,7 @@ const MARA_PLAN: DayPlanSpec[] = [
   },
   {
     dayLabel: 'N17',
-    istDateYmd: '2026-12-21',
+    istDateYmd: '2026-12-26',
     slots: [
       {
         slotLabel: 'S1',
@@ -482,7 +482,7 @@ const MARA_PLAN: DayPlanSpec[] = [
   },
   {
     dayLabel: 'N18',
-    istDateYmd: '2026-12-22',
+    istDateYmd: '2026-12-28',
     slots: [
       {
         slotLabel: 'S1',
@@ -507,7 +507,7 @@ const MARA_PLAN: DayPlanSpec[] = [
   },
   {
     dayLabel: 'N19',
-    istDateYmd: '2026-12-23',
+    istDateYmd: '2026-12-29',
     slots: [
       {
         slotLabel: 'S1',
@@ -531,7 +531,7 @@ const MARA_PLAN: DayPlanSpec[] = [
   },
   {
     dayLabel: 'N20',
-    istDateYmd: '2026-12-24',
+    istDateYmd: '2026-12-31',
     slots: [
       {
         slotLabel: 'S1',
@@ -555,7 +555,7 @@ const MARA_PLAN: DayPlanSpec[] = [
   },
   {
     dayLabel: 'N21',
-    istDateYmd: '2026-12-25',
+    istDateYmd: '2027-01-01',
     slots: [
       {
         slotLabel: 'S1',
@@ -579,7 +579,7 @@ const MARA_PLAN: DayPlanSpec[] = [
   },
   {
     dayLabel: 'N22',
-    istDateYmd: '2026-12-26',
+    istDateYmd: '2027-01-03',
     slots: [
       {
         slotLabel: 'S1',
@@ -604,7 +604,7 @@ const MARA_PLAN: DayPlanSpec[] = [
   },
   {
     dayLabel: 'N23',
-    istDateYmd: '2026-12-27',
+    istDateYmd: '2027-01-04',
     slots: [
       {
         slotLabel: 'S1',
@@ -628,7 +628,7 @@ const MARA_PLAN: DayPlanSpec[] = [
   },
   {
     dayLabel: 'N24',
-    istDateYmd: '2026-12-28',
+    istDateYmd: '2027-01-06',
     slots: [
       {
         slotLabel: 'S1',
@@ -652,7 +652,7 @@ const MARA_PLAN: DayPlanSpec[] = [
   },
   {
     dayLabel: 'N25',
-    istDateYmd: '2026-12-29',
+    istDateYmd: '2027-01-07',
     slots: [
       {
         slotLabel: 'S1',
@@ -677,7 +677,7 @@ const MARA_PLAN: DayPlanSpec[] = [
   },
   {
     dayLabel: 'N26',
-    istDateYmd: '2026-12-30',
+    istDateYmd: '2027-01-09',
     slots: [
       {
         slotLabel: 'S1',
@@ -701,7 +701,7 @@ const MARA_PLAN: DayPlanSpec[] = [
   },
   {
     dayLabel: 'N27',
-    istDateYmd: '2026-12-31',
+    istDateYmd: '2027-01-10',
     slots: [
       {
         slotLabel: 'S1',

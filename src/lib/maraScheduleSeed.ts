@@ -167,7 +167,7 @@ const MARA_PLAN: DayPlanSpec[] = [
   {
     dayLabel: 'N5',
     istDateYmd: '2026-12-09',
-    startIstHms: [12, 40, 0],
+    startIstHms: [13, 40, 0],
     slots: [
       {
         slotLabel: 'S1',

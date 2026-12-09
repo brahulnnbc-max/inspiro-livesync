@@ -152,7 +152,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
         instructor: 'Chaitanya Sir · DexterChem',
         seriesName: 'DexterChem · Revision Series',
         chapter: 'Chemical Bonding (CHEM - P1)',
-        startIstHms: [10, 22, 0],
+        startIstHms: [11, 25, 0],
         parts: [
           {
             youtubeId: '-D8hhV07GZo',

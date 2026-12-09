@@ -134,7 +134,8 @@ function hydrateMissingSeeds(existing: LockedClassRecord[]): {
   const freshRev = buildRevisionLockedClasses();
   const revById = new Map(freshRev.map((r) => [r.id, r]));
 
-  const classes = existing.map((c) => {
+  const classes: LockedClassRecord[] = [];
+  for (const c of existing) {
     let next = c;
     if (!next.category && next.dayLabel && /^N\d+$/.test(next.dayLabel)) {
       changed = true;
@@ -164,6 +165,7 @@ function hydrateMissingSeeds(existing: LockedClassRecord[]): {
           endUtcMs: expectedEndUtcMs,
         };
       }
+      classes.push(next);
     } else if (revById.has(next.id)) {
       const revSeed = revById.get(next.id)!;
       if (
@@ -177,6 +179,7 @@ function hydrateMissingSeeds(existing: LockedClassRecord[]): {
           endUtcMs: revSeed.endUtcMs,
         };
       }
+      classes.push(next);
     } else if (next.category === 'CUSTOM') {
       const adjStart = advanceOutOfDailyBreak(next.startUtcMs);
       const durSec = next.durationSeconds ?? next.durationMinutes * 60;
@@ -189,10 +192,12 @@ function hydrateMissingSeeds(existing: LockedClassRecord[]): {
           endUtcMs: expectedEnd,
         };
       }
+      classes.push(next);
+    } else {
+      // Drop replaced seeded MARATHON / REVISION entry
+      changed = true;
     }
-
-    return next;
-  });
+  }
 
   const existingIds = new Set(classes.map((c) => c.id));
   for (const m of freshMara) {

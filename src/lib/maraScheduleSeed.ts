@@ -167,16 +167,17 @@ const MARA_PLAN: DayPlanSpec[] = [
   {
     dayLabel: 'N5',
     istDateYmd: '2026-12-09',
-    startIstHms: [13, 40, 0],
+    startIstHms: [13, 46, 0],
     slots: [
       {
         slotLabel: 'S1',
-        title: 'N5 · S1: Chemical Bonding',
+        title: 'N5 · S1: Chemical Bonding (2018-2026)',
         subject: 'Chemistry',
         instructor: 'ChemShiksha',
         chapter: 'Chemical Bonding (CHEM - P1)',
-        youtubeId: 'p7VBNKEuXlQ',
-        durationSeconds: 26342, // 7h 19m 02s
+        youtubeId: 'MIKPZR3O6WE',
+        durationSeconds: 27000, // ~7h 30m (syncs exact length on player ready)
+        needsExactDurationSync: true,
       },
       {
         slotLabel: 'S2',

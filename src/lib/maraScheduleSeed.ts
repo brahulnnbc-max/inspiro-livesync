@@ -217,19 +217,19 @@ const MARA_PLAN: DayPlanSpec[] = [
       },
       {
         slotLabel: 'S2',
-        title: 'N6 · S2: EM Induction + AC (PYQs · From 6 PM)',
+        title: 'N6 · S2: EM Induction + AC (PYQs · From 2:35:00)',
         subject: 'Physics',
         instructor: 'JEEfinity by Unacademy',
         chapter: 'EM Induction + AC (PHYS - P1)',
         youtubeId: 'OnYztj6Cgic',
-        durationSeconds: 18091, // Remaining 1h 25m 57s (from 2:48:00) + 3h 35m 34s
-        startIstHms: [22, 56, 0],
+        durationSeconds: 18871, // Remaining 1h 38m 57s (from 2:35:00) + 3h 35m 34s
+        startIstHms: [23, 2, 0],
         parts: [
           {
             youtubeId: 'OnYztj6Cgic',
             title: 'All JEE Main ELECTROMAGNETIC INDUCTION PYQs (2002-2024)',
-            clipStartSeconds: 10080, // Exact 2:48:00 timestamp paused at 5:15–6:00 PM IST break
-            durationSeconds: 5157, // 15237 - 10080
+            clipStartSeconds: 9300, // Exact 2:35:00 resume timestamp
+            durationSeconds: 5937, // 15237 - 9300
           },
           {
             youtubeId: 'acqd1jczqbY',

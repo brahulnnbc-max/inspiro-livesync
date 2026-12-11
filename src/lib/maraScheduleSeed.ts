@@ -1,3 +1,4 @@
+import type { JoinedStreamPart } from '../types';
 import {
   advanceOutOfDailyBreak,
   computeEndUtcAcrossDailyBreaks,
@@ -17,6 +18,7 @@ export interface SeededClassRecord {
   seriesName: string;
   youtubeId: string;
   youtubeUrl: string;
+  parts?: JoinedStreamPart[];
   startUtcMs: number;
   durationMinutes: number;
   durationSeconds: number;
@@ -27,6 +29,12 @@ export interface SeededClassRecord {
   needsExactDurationSync: boolean;
 }
 
+interface RawPartSpec {
+  youtubeId: string;
+  title: string;
+  durationSeconds: number;
+}
+
 interface DaySlotSpec {
   title: string;
   subject: MaraSubject;
@@ -35,6 +43,7 @@ interface DaySlotSpec {
   slotLabel: string;
   youtubeId: string;
   durationSeconds: number;
+  parts?: RawPartSpec[];
   startIstHms?: [number, number, number];
   needsExactDurationSync?: boolean;
 }
@@ -207,13 +216,25 @@ const MARA_PLAN: DayPlanSpec[] = [
       },
       {
         slotLabel: 'S2',
-        title: 'N6 · S2: EM Induction + AC',
+        title: 'N6 · S2: EM Induction + AC (PYQs)',
         subject: 'Physics',
         instructor: 'JEEfinity by Unacademy',
         chapter: 'EM Induction + AC (PHYS - P1)',
-        youtubeId: 'G_wqNUuIyUU',
-        durationSeconds: 13354, // 3h 42m 34s
-        startIstHms: [14, 15, 0],
+        youtubeId: 'OnYztj6Cgic',
+        durationSeconds: 28171, // 4h 13m 57s + 3h 35m 34s
+        startIstHms: [14, 27, 0],
+        parts: [
+          {
+            youtubeId: 'OnYztj6Cgic',
+            title: 'All JEE Main ELECTROMAGNETIC INDUCTION PYQs (2002-2024)',
+            durationSeconds: 15237,
+          },
+          {
+            youtubeId: 'acqd1jczqbY',
+            title: 'All JEE Main ALTERNATING CURRENT PYQs (2002-2024)',
+            durationSeconds: 12934,
+          },
+        ],
       },
     ],
   },
@@ -736,11 +757,31 @@ export function buildMaraLockedClasses(): SeededClassRecord[] {
       } else {
         cursorUtcMs = advanceOutOfDailyBreak(cursorUtcMs);
       }
-      const clampedSeconds = Math.min(43200, Math.max(60, slot.durationSeconds));
+      let joinedParts: JoinedStreamPart[] | undefined;
+      let effectiveSeconds = slot.durationSeconds;
+      if (slot.parts && slot.parts.length > 0) {
+        let offsetCursor = 0;
+        joinedParts = slot.parts.map((part) => {
+          const startOffsetSeconds = offsetCursor;
+          const endOffsetSeconds = offsetCursor + part.durationSeconds;
+          offsetCursor = endOffsetSeconds;
+          return {
+            youtubeId: part.youtubeId,
+            title: part.title,
+            durationSeconds: part.durationSeconds,
+            startOffsetSeconds,
+            endOffsetSeconds,
+          };
+        });
+        effectiveSeconds = offsetCursor;
+      }
+
+      const clampedSeconds = Math.min(43200, Math.max(60, effectiveSeconds));
       const endUtcMs = computeEndUtcAcrossDailyBreaks(cursorUtcMs, clampedSeconds);
+      const leadYoutubeId = joinedParts?.[0]?.youtubeId ?? slot.youtubeId;
 
       classes.push({
-        id: `mara-${day.dayLabel.toLowerCase()}-${slot.slotLabel.toLowerCase()}-${slot.youtubeId}`,
+        id: `mara-${day.dayLabel.toLowerCase()}-${slot.slotLabel.toLowerCase()}-${leadYoutubeId}`,
         title: slot.title,
         subject: slot.subject,
         instructor: slot.instructor,
@@ -749,8 +790,9 @@ export function buildMaraLockedClasses(): SeededClassRecord[] {
         slotLabel: slot.slotLabel,
         category: 'MARATHON',
         seriesName: '42-Day Mara Plan',
-        youtubeId: slot.youtubeId,
-        youtubeUrl: `https://www.youtube.com/watch?v=${slot.youtubeId}`,
+        youtubeId: leadYoutubeId,
+        youtubeUrl: `https://www.youtube.com/watch?v=${leadYoutubeId}`,
+        ...(joinedParts ? { parts: joinedParts } : {}),
         startUtcMs: cursorUtcMs,
         durationMinutes: Math.max(1, Math.round(clampedSeconds / 60)),
         durationSeconds: clampedSeconds,
@@ -758,7 +800,7 @@ export function buildMaraLockedClasses(): SeededClassRecord[] {
         createdAtUtcMs: createdAt,
         locked: true,
         immutable: true,
-        needsExactDurationSync: Boolean(slot.needsExactDurationSync),
+        needsExactDurationSync: joinedParts ? false : Boolean(slot.needsExactDurationSync),
       });
 
       cursorUtcMs = advanceOutOfDailyBreak(endUtcMs + BREAK_SECONDS * 1000);

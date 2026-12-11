@@ -222,7 +222,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
         instructor: 'Mohit Sir · Eduniti',
         seriesName: 'Eduniti · Revision Series',
         chapter: 'EM Induction + AC (PHYS - P1)',
-        startIstHms: [13, 40, 0],
+        startIstHms: [13, 42, 0],
         parts: [
           {
             youtubeId: '74dTY-pzM_o',

@@ -213,7 +213,7 @@ const MARA_PLAN: DayPlanSpec[] = [
         chapter: 'EM Induction + AC (PHYS - P1)',
         youtubeId: 'G_wqNUuIyUU',
         durationSeconds: 13354, // 3h 42m 34s
-        startIstHms: [13, 40, 0],
+        startIstHms: [14, 15, 0],
       },
     ],
   },

@@ -35,6 +35,7 @@ interface DaySlotSpec {
   slotLabel: string;
   youtubeId: string;
   durationSeconds: number;
+  startIstHms?: [number, number, number];
   needsExactDurationSync?: boolean;
 }
 
@@ -196,21 +197,23 @@ const MARA_PLAN: DayPlanSpec[] = [
     slots: [
       {
         slotLabel: 'S1',
-        title: 'N6 · S1: EM Induction + AC',
-        subject: 'Physics',
-        instructor: 'JEEfinity by Unacademy',
-        chapter: 'EM Induction + AC (PHYS - P1)',
-        youtubeId: 'G_wqNUuIyUU',
-        durationSeconds: 13354, // 3h 42m 34s
-      },
-      {
-        slotLabel: 'S2',
-        title: 'N6 · S2: Chemical Kinetics',
+        title: 'N6 · S1: Chemical Kinetics',
         subject: 'Chemistry',
         instructor: 'ChemShiksha',
         chapter: 'Chemical Kinetics (CHEM - P1)',
         youtubeId: 'Re1k70tA7Rw',
         durationSeconds: 11797, // 3h 16m 37s
+        startIstHms: [8, 33, 0],
+      },
+      {
+        slotLabel: 'S2',
+        title: 'N6 · S2: EM Induction + AC',
+        subject: 'Physics',
+        instructor: 'JEEfinity by Unacademy',
+        chapter: 'EM Induction + AC (PHYS - P1)',
+        youtubeId: 'G_wqNUuIyUU',
+        durationSeconds: 13354, // 3h 42m 34s
+        startIstHms: [13, 40, 0],
       },
     ],
   },
@@ -728,7 +731,11 @@ export function buildMaraLockedClasses(): SeededClassRecord[] {
 
     for (let i = 0; i < day.slots.length; i++) {
       const slot = day.slots[i];
-      cursorUtcMs = advanceOutOfDailyBreak(cursorUtcMs);
+      if (slot.startIstHms) {
+        cursorUtcMs = advanceOutOfDailyBreak(istTimeUtcMs(day.istDateYmd, ...slot.startIstHms));
+      } else {
+        cursorUtcMs = advanceOutOfDailyBreak(cursorUtcMs);
+      }
       const clampedSeconds = Math.min(43200, Math.max(60, slot.durationSeconds));
       const endUtcMs = computeEndUtcAcrossDailyBreaks(cursorUtcMs, clampedSeconds);
 

@@ -184,12 +184,29 @@ const REVISION_PLAN: RevisionDaySpec[] = [
     istDateYmd: '2026-12-11',
     sessions: [
       {
+        slotLabel: 'REV-3',
+        title: 'N6 · Rev 3: Chemical Kinetics Revision',
+        subject: 'Chemistry',
+        instructor: 'Chaitanya Sir · DexterChem',
+        seriesName: 'DexterChem · Revision Series',
+        chapter: 'Chemical Kinetics (CHEM - P1)',
+        startIstHms: [7, 31, 0],
+        parts: [
+          {
+            youtubeId: 'u6ftuayzHrQ',
+            title: 'Chemical Kinetics in ONE SHOT (In-Depth Revision)',
+            durationSeconds: 3087,
+          },
+        ],
+      },
+      {
         slotLabel: 'REV-1',
         title: 'N6 · Rev 1: Electromagnetic Induction Revision',
         subject: 'Physics',
         instructor: 'Mohit Sir · Eduniti',
         seriesName: 'Eduniti · Revision Series',
         chapter: 'EM Induction + AC (PHYS - P1)',
+        startIstHms: [12, 25, 0],
         parts: [
           {
             youtubeId: 'puVavm_GFRM',
@@ -210,21 +227,6 @@ const REVISION_PLAN: RevisionDaySpec[] = [
             youtubeId: '74dTY-pzM_o',
             title: 'Alternating Current Formulae & Concept Revision',
             durationSeconds: 1291,
-          },
-        ],
-      },
-      {
-        slotLabel: 'REV-3',
-        title: 'N6 · Rev 3: Chemical Kinetics Revision',
-        subject: 'Chemistry',
-        instructor: 'Chaitanya Sir · DexterChem',
-        seriesName: 'DexterChem · Revision Series',
-        chapter: 'Chemical Kinetics (CHEM - P1)',
-        parts: [
-          {
-            youtubeId: 'u6ftuayzHrQ',
-            title: 'Chemical Kinetics in ONE SHOT (In-Depth Revision)',
-            durationSeconds: 3087,
           },
         ],
       },

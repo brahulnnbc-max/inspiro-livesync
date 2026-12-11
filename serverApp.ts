@@ -30,6 +30,7 @@ const ALLOWED_SUBJECTS = new Set([
 export interface JoinedStreamPartRecord {
   youtubeId: string;
   title: string;
+  clipStartSeconds?: number;
   durationSeconds: number;
   startOffsetSeconds: number;
   endOffsetSeconds: number;
@@ -148,19 +149,35 @@ function hydrateMissingSeeds(existing: LockedClassRecord[]): {
 
     const fresh = maraById.get(next.id);
     if (fresh) {
-      const effectiveDurSec =
-        next.durationSeconds ?? next.durationMinutes * 60;
+      const partsChanged =
+        Boolean(fresh.parts && fresh.parts.length > 0) &&
+        (JSON.stringify(next.parts ?? null) !== JSON.stringify(fresh.parts) ||
+          next.title !== fresh.title ||
+          next.durationSeconds !== fresh.durationSeconds);
+
+      const effectiveDurSec = partsChanged
+        ? (fresh.durationSeconds ?? fresh.durationMinutes * 60)
+        : (next.durationSeconds ?? next.durationMinutes * 60);
       const expectedEndUtcMs = computeEndUtcAcrossDailyBreaks(
         fresh.startUtcMs,
         effectiveDurSec
       );
       if (
+        partsChanged ||
         next.startUtcMs !== fresh.startUtcMs ||
         next.endUtcMs !== expectedEndUtcMs
       ) {
         changed = true;
         next = {
           ...next,
+          ...(partsChanged
+            ? {
+                title: fresh.title,
+                parts: fresh.parts,
+                durationMinutes: fresh.durationMinutes,
+                durationSeconds: fresh.durationSeconds,
+              }
+            : {}),
           startUtcMs: fresh.startUtcMs,
           endUtcMs: expectedEndUtcMs,
         };

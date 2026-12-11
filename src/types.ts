@@ -7,6 +7,7 @@ export type ClassCategory = 'MARATHON' | 'REVISION' | 'CUSTOM';
 export interface JoinedStreamPart {
   youtubeId: string;
   title: string;
+  clipStartSeconds?: number;
   durationSeconds: number;
   startOffsetSeconds: number;
   endOffsetSeconds: number;

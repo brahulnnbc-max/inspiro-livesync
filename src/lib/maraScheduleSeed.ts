@@ -32,6 +32,7 @@ export interface SeededClassRecord {
 interface RawPartSpec {
   youtubeId: string;
   title: string;
+  clipStartSeconds?: number;
   durationSeconds: number;
 }
 
@@ -216,18 +217,19 @@ const MARA_PLAN: DayPlanSpec[] = [
       },
       {
         slotLabel: 'S2',
-        title: 'N6 · S2: EM Induction + AC (PYQs)',
+        title: 'N6 · S2: EM Induction + AC (PYQs · From 6 PM)',
         subject: 'Physics',
         instructor: 'JEEfinity by Unacademy',
         chapter: 'EM Induction + AC (PHYS - P1)',
         youtubeId: 'OnYztj6Cgic',
-        durationSeconds: 28171, // 4h 13m 57s + 3h 35m 34s
-        startIstHms: [21, 21, 0],
+        durationSeconds: 18091, // Remaining 1h 25m 57s (from 2:48:00) + 3h 35m 34s
+        startIstHms: [22, 56, 0],
         parts: [
           {
             youtubeId: 'OnYztj6Cgic',
             title: 'All JEE Main ELECTROMAGNETIC INDUCTION PYQs (2002-2024)',
-            durationSeconds: 15237,
+            clipStartSeconds: 10080, // Exact 2:48:00 timestamp paused at 5:15–6:00 PM IST break
+            durationSeconds: 5157, // 15237 - 10080
           },
           {
             youtubeId: 'acqd1jczqbY',
@@ -768,6 +770,9 @@ export function buildMaraLockedClasses(): SeededClassRecord[] {
           return {
             youtubeId: part.youtubeId,
             title: part.title,
+            ...(part.clipStartSeconds !== undefined
+              ? { clipStartSeconds: part.clipStartSeconds }
+              : {}),
             durationSeconds: part.durationSeconds,
             startOffsetSeconds,
             endOffsetSeconds,

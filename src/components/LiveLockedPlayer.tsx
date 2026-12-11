@@ -71,7 +71,8 @@ function resolveLivePartTarget(
         partCount: parts.length,
         partTitle: part.title,
         youtubeId: part.youtubeId,
-        partElapsedSec: Math.max(0, totalElapsedSec - part.startOffsetSeconds),
+        partElapsedSec:
+          (part.clipStartSeconds ?? 0) + Math.max(0, totalElapsedSec - part.startOffsetSeconds),
         partDurationSec: part.durationSeconds,
       };
     }
@@ -83,7 +84,8 @@ function resolveLivePartTarget(
     partCount: parts.length,
     partTitle: last.title,
     youtubeId: last.youtubeId,
-    partElapsedSec: Math.max(0, totalElapsedSec - last.startOffsetSeconds),
+    partElapsedSec:
+      (last.clipStartSeconds ?? 0) + Math.max(0, totalElapsedSec - last.startOffsetSeconds),
     partDurationSec: last.durationSeconds,
   };
 }
@@ -516,7 +518,9 @@ export const LiveLockedPlayer: React.FC<LiveLockedPlayerProps> = ({
                     liveDurSec,
                     nowUtcRef.current
                   );
-                  const nextOffset = Math.max(0, liveTotalSec - nextPart.startOffsetSeconds);
+                  const nextOffset =
+                    (nextPart.clipStartSeconds ?? 0) +
+                    Math.max(0, liveTotalSec - nextPart.startOffsetSeconds);
                   activeYoutubeIdRef.current = nextPart.youtubeId;
                   activePartIndexRef.current = nextPartIndex;
                   setActivePartInfo({

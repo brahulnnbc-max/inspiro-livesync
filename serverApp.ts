@@ -185,13 +185,22 @@ function hydrateMissingSeeds(existing: LockedClassRecord[]): {
       classes.push(next);
     } else if (revById.has(next.id)) {
       const revSeed = revById.get(next.id)!;
+      const revChanged =
+        JSON.stringify(next.parts ?? null) !== JSON.stringify(revSeed.parts) ||
+        next.title !== revSeed.title ||
+        next.durationSeconds !== revSeed.durationSeconds;
       if (
+        revChanged ||
         next.startUtcMs !== revSeed.startUtcMs ||
         next.endUtcMs !== revSeed.endUtcMs
       ) {
         changed = true;
         next = {
           ...next,
+          title: revSeed.title,
+          parts: revSeed.parts,
+          durationMinutes: revSeed.durationMinutes,
+          durationSeconds: revSeed.durationSeconds,
           startUtcMs: revSeed.startUtcMs,
           endUtcMs: revSeed.endUtcMs,
         };

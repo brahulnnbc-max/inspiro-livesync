@@ -26,6 +26,7 @@ export interface SeededRevisionRecord {
 interface RawPartSpec {
   youtubeId: string;
   title: string;
+  clipStartSeconds?: number;
   durationSeconds: number;
 }
 
@@ -239,17 +240,18 @@ const REVISION_PLAN: RevisionDaySpec[] = [
     sessions: [
       {
         slotLabel: 'REV-1',
-        title: 'N7 · Rev 1: Thermal Properties of Matter Revision',
+        title: 'N7 · Rev 1: Thermal Properties of Matter Revision (From 25:00)',
         subject: 'Physics',
         instructor: 'Mohit Sir · Eduniti',
         seriesName: 'Eduniti · Revision Series',
         chapter: 'Heat & Thermodynamics (PHYS - P1)',
-        startIstHms: [7, 20, 0],
+        startIstHms: [8, 11, 0],
         parts: [
           {
             youtubeId: 'OYjjyPIzddE',
             title: 'Thermal Properties of Matter Complete Revision',
-            durationSeconds: 3397,
+            clipStartSeconds: 1500,
+            durationSeconds: 1897,
           },
         ],
       },
@@ -1000,6 +1002,9 @@ export function buildRevisionLockedClasses(): SeededRevisionRecord[] {
         return {
           youtubeId: part.youtubeId,
           title: part.title,
+          ...(part.clipStartSeconds !== undefined
+            ? { clipStartSeconds: part.clipStartSeconds }
+            : {}),
           durationSeconds: part.durationSeconds,
           startOffsetSeconds,
           endOffsetSeconds,

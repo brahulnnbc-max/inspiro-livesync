@@ -252,7 +252,7 @@ const MARA_PLAN: DayPlanSpec[] = [
         chapter: 'Differential Equations (MATHS - P1)',
         youtubeId: 'ubEqQyA74zg',
         durationSeconds: 19213, // 5h 20m 13s
-        startIstHms: [11, 20, 0],
+        startIstHms: [11, 45, 0],
       },
       {
         slotLabel: 'S2',

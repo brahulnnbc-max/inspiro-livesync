@@ -244,6 +244,7 @@ const REVISION_PLAN: RevisionDaySpec[] = [
         instructor: 'Mohit Sir · Eduniti',
         seriesName: 'Eduniti · Revision Series',
         chapter: 'Heat & Thermodynamics (PHYS - P1)',
+        startIstHms: [7, 20, 0],
         parts: [
           {
             youtubeId: 'OYjjyPIzddE',
